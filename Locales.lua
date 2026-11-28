@@ -73,7 +73,7 @@ L.REPAIR_NO_MONEY = "Not enough money to repair (%s)."
 L.BUY_STACK_CONFIRM = "Buy %s x %s?"
 
 -- Windows
-L.WINDOWS_TT = "Drag Blizzard's windows (character, spellbook, quest log, merchant, bank, mail, auction house, professions, trainer ...) wherever you like. Ctrl + mouse wheel changes their size, Shift + Ctrl + right click resets a window."
+L.WINDOWS_TT = "Drag Blizzard's windows (character, spellbook, quest log, merchant, bank, mail, auction house, professions, trainer, world map ...) wherever you like. Ctrl + mouse wheel changes their size, Shift + Ctrl + right click resets a window."
 L.SECTION_MOVE = "Moving"
 L.MOVE = "Drag windows"
 L.MOVE_TT = "Drag a window with the left mouse button. Protected windows cannot be moved in combat."
@@ -372,7 +372,7 @@ if GetLocale() == "deDE" then
 	L.REPAIR_NO_MONEY = "Nicht genug Geld zum Reparieren (%s)."
 	L.BUY_STACK_CONFIRM = "%s x %s kaufen?"
 
-	L.WINDOWS_TT = "Ziehe Blizzards Fenster (Charakter, Zauberbuch, Questlog, Händler, Bank, Post, Auktionshaus, Berufe, Lehrer ...) wohin du willst. Strg + Mausrad ändert die Größe, Umschalt + Strg + Rechtsklick setzt ein Fenster zurück."
+	L.WINDOWS_TT = "Ziehe Blizzards Fenster (Charakter, Zauberbuch, Questlog, Händler, Bank, Post, Auktionshaus, Berufe, Lehrer, Weltkarte ...) wohin du willst. Strg + Mausrad ändert die Größe, Umschalt + Strg + Rechtsklick setzt ein Fenster zurück."
 	L.SECTION_MOVE = "Verschieben"
 	L.MOVE = "Fenster ziehen"
 	L.MOVE_TT = "Ziehe ein Fenster mit der linken Maustaste. Geschützte Fenster lassen sich im Kampf nicht bewegen."

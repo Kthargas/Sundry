@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Windows**: the windowed world map can be moved by its title bar and keeps its position like the other windows (Shift + Ctrl + right click on the title bar resets it). The full screen map stays where Blizzard puts it.
 - **Bags**: the bag window keeps Sundry's layout in combat too (slots filled from the top left, reagent bag docked). Before, every bag opened in combat showed Blizzard's layout until combat ended.
 
 ## 1.0.0 - 2026-11-27
