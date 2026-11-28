@@ -33,7 +33,7 @@ everything that acts on its own (automation) starts off.
   house, professions, trainer, macros, key bindings, collections, ...), optionally only while holding a key.
 - **Positions are kept** for all characters, per character or until logout. Windows you never moved stay where
   Blizzard puts them. The bag windows can be moved too, by their title bar and portrait (right click there
-  opens Blizzard's bag menu).
+  opens Blizzard's bag menu). The windowed world map moves by its title bar; the full screen map stays put.
 - Ctrl + mouse wheel changes a window's size, Shift + Ctrl + right click resets it.
 - Windows stay on the screen.
 

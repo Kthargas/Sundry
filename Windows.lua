@@ -49,6 +49,7 @@ local ON_DEMAND = {
 	Blizzard_ItemSocketingUI = { "ItemSocketingFrame" },
 	Blizzard_ItemUpgradeUI = { "ItemUpgradeFrame" },
 	Blizzard_BarbershopUI = { "BarberShopFrame" },
+	Blizzard_WorldMap = { "WorldMapFrame" },
 }
 
 local managed = {}       -- name -> frame
@@ -70,6 +71,11 @@ local function Blocked(frame)
 	return InCombatLockdown() and frame:IsProtected()
 end
 
+-- The full screen world map belongs to Blizzard; only the windowed map is moved.
+local function Maximized(frame)
+	return frame.IsMaximized and frame:IsMaximized()
+end
+
 ------------------------------------------------------------------------
 -- Position: top left corner relative to UIParent's bottom left, in screen units (independent of
 -- the window's own scale), plus the scale.
@@ -86,7 +92,7 @@ end
 local function Restore(name)
 	local frame = managed[name]
 	local entry = Store()[name]
-	if not frame or not entry or not S:IsEnabled("windows") or frame.sundryDocked then return end
+	if not frame or not entry or not S:IsEnabled("windows") or frame.sundryDocked or Maximized(frame) then return end
 	if Blocked(frame) then
 		S.AfterCombat("window:" .. name, function() Restore(name) end)
 		return
@@ -114,7 +120,7 @@ local function OnDragStart(frame)
 	if frame.sundryDocked and ContainerFrameCombinedBags and managed.ContainerFrameCombinedBags then
 		frame = ContainerFrameCombinedBags
 	end
-	if not S:Get("windows", "move") or dragging or frame.sundryDocked then return end
+	if not S:Get("windows", "move") or dragging or frame.sundryDocked or Maximized(frame) then return end
 	local mod = MODIFIERS[S.db.windows.modifier]
 	if mod and not mod() then return end
 	if Blocked(frame) then S.Print(L.NOT_IN_COMBAT) return end
@@ -155,7 +161,7 @@ end
 -- next time it opens)
 local function OnMouseUp(frame, button)
 	if button ~= "RightButton" or not (IsShiftKeyDown() and IsControlKeyDown()) then return end
-	if not S:IsEnabled("windows") or Blocked(frame) then return end
+	if not S:IsEnabled("windows") or Blocked(frame) or Maximized(frame) then return end
 	Store()[frame.sundryName] = nil
 	frame:SetScale(frame.sundryScale or 1)
 	S.Print(L.WINDOW_RESET:format(frame.sundryName))
@@ -205,13 +211,52 @@ local function AddBagHandles(frame)
 	}
 end
 
+------------------------------------------------------------------------
+-- World map: its border frame lies over the whole window in a higher strata and takes every click, and
+-- a drag on the map itself pans the map. So the window is moved by a handle along its title bar, above
+-- the border frame but clear of the minimize, maximize and close buttons at the right.
+------------------------------------------------------------------------
+local function AddMapHandle(frame)
+	if frame.sundryHandles then return end
+	local border = frame.BorderFrame or frame
+	local h = CreateFrame("Frame", nil, border)
+	h:SetFrameStrata(border:GetFrameStrata())
+	h:SetFrameLevel(border:GetFrameLevel() + 5)
+	h:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+	h:SetPoint("BOTTOMRIGHT", frame, "TOPRIGHT", -70, -24)
+	h:EnableMouse(true)
+	h:RegisterForDrag("LeftButton")
+	h:SetScript("OnDragStart", function() OnDragStart(frame) end)
+	h:SetScript("OnDragStop", function() OnDragStop(frame) end)
+	h:SetScript("OnMouseUp", function(_, button) OnMouseUp(frame, button) end)
+	h:SetScript("OnHide", function() if dragging == frame then OnDragStop(frame) end end)
+	frame.sundryHandles = { h }
+	-- the full screen map has no title bar to drag; back in the window the saved spot applies again
+	local function Update()
+		h:SetShown(S:Get("windows", "move") and not Maximized(frame) and true or false)
+	end
+	if frame.Maximize then hooksecurefunc(frame, "Maximize", Update) end
+	if frame.Minimize then
+		hooksecurefunc(frame, "Minimize", function()
+			Update()
+			Restore(frame.sundryName)
+		end)
+	end
+	frame.sundryUpdateHandles = Update
+	Update()
+end
+
 local function UpdateBagHandles()
 	local on = S:Get("windows", "move") and true or false
 	for name, frame in pairs(managed) do
-		if frame.sundryHandles then
+		if frame.sundryUpdateHandles then
+			frame.sundryUpdateHandles()
+		elseif frame.sundryHandles then
 			for _, h in ipairs(frame.sundryHandles) do h:SetShown(on) end
 		elseif on and name:find("^ContainerFrame") then
 			AddBagHandles(frame)
+		elseif on and name == "WorldMapFrame" then
+			AddMapHandle(frame)
 		end
 	end
 end
@@ -239,6 +284,7 @@ local function Manage(name)
 	end
 	frame:HookScript("OnShow", function() Restore(name) end)
 	if S.db.windows.clamp then frame:SetClampedToScreen(true) end
+	if name == "WorldMapFrame" and S:Get("windows", "move") then AddMapHandle(frame) end
 	if frame:IsShown() then Restore(name) end
 end
 
