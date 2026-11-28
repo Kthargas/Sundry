@@ -144,9 +144,30 @@ local function Dock(combined, grid)
 	Place(reagent, own.cells, grid.columns, reagent:GetLeft() + offsetX, reagent:GetTop() - topPad, grid.stepX, grid.stepY)
 end
 
+-- In combat only protected frames are off limits. Blizzard's bag windows and their item buttons are not
+-- protected, so the layout is done right away; only when one of them is (a later client change) the whole
+-- layout waits for the end of combat, so the window is never half arranged.
+local function Protected(frame)
+	if not frame or not frame:IsShown() then return false end
+	if frame:IsForbidden() or frame:IsProtected() then return true end
+	for _, button in ipairs(Items(frame)) do
+		if button:IsForbidden() or button:IsProtected() then return true end
+	end
+	return false
+end
+
+local function Blocked()
+	if not InCombatLockdown() then return false end
+	if Protected(ContainerFrameCombinedBags) then return true end
+	for i = 1, 13 do
+		if Protected(_G["ContainerFrame" .. i]) then return true end
+	end
+	return false
+end
+
 local function Arrange()
 	if arranging then return end
-	if InCombatLockdown() then S.AfterCombat("bags", Arrange) return end
+	if Blocked() then S.AfterCombat("bags", Arrange) return end
 	arranging = true
 	local ok, err = pcall(function()
 		local combined = ContainerFrameCombinedBags
