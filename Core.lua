@@ -18,7 +18,7 @@ local defaults = {
 	minimap = { hide = false, angle = 195 },
 	loot = {
 		fastLoot = true, bindConfirm = false,
-		sellJunk = true, junkSummary = true, junkKeep = {},
+		sellJunk = true, junkSummary = true, junkKeep = {}, restock = true,
 		repair = true, repairGuild = false, durabilityWarn = 25,
 		deleteText = true,
 		stackBuy = true, stackConfirm = 10,
@@ -29,7 +29,7 @@ local defaults = {
 	},
 	bags = {
 		fillTop = true, reagentDock = true, itemLevel = true, newGlow = true,
-		bankButton = true, tooltipCount = true, countMail = true, countEquipped = true, goldTooltip = true, reagentDeposit = false,
+		bankButton = true, tooltipCount = true, countMail = true, countEquipped = true, goldTooltip = true, goldStats = true, reagentDeposit = false,
 		bagFrame = true, bagFade = false, bagAlpha = 0, bagCollapse = true,
 		bagDirection = "BLIZZARD",
 	},
@@ -56,7 +56,7 @@ local defaults = {
 		questNormal = true, questRepeat = false, questTrivial = false, questGroup = false, questDungeon = false,
 		questPvP = false, questTimed = false, questEscort = false, questShared = false,
 		gossip = false, declineDuels = false, declineGuild = false,
-		acceptInvites = false, acceptRes = false, openMail = true, trainAll = true,
+		acceptInvites = false, acceptRes = false, openMail = true, mailSummary = true, trainAll = true,
 	},
 	misc = {
 		camera = false, cameraFactor = 2.6, reload = true, levelShot = false, mute = false, muted = {},
@@ -396,6 +396,7 @@ local COMMANDS = {
 	{ "search <text>", L.CMD_SEARCH },
 	{ "windows reset", L.CMD_WINDOWS_RESET },
 	{ "junk add | remove <item>", L.CMD_JUNK },
+	{ "restock add <item> <count> | remove <item>", L.CMD_RESTOCK },
 	{ "mute | unmute <sound id>", L.CMD_MUTE },
 	{ "copy", L.CMD_COPY },
 	{ "flights", L.CMD_FLIGHTS },
@@ -429,6 +430,8 @@ SlashCmdList.SUNDRY = function(msg)
 		S.modules.windows:ResetAll()
 	elseif cmd == "junk" then
 		S.modules.loot:JunkCommand(rest)
+	elseif cmd == "restock" then
+		S.modules.loot:RestockCommand(rest)
 	elseif cmd == "mute" or cmd == "unmute" then
 		S.modules.misc:MuteCommand(cmd, rest)
 	elseif cmd == "copy" then

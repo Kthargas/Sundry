@@ -331,6 +331,8 @@ L.NEWS = {
 	"A welcome window on the first start; /sundry setup opens it again.",
 	"Item counts in the tooltip include the mailbox and equipped items (each can be switched off).",
 	"When another addon does the same job (Bagnon, Bartender, ElvUI, Prat and others), Sundry turns its matching part off once and says so in chat.",
+	"Restock list: items are bought up to an amount at merchants (Alt + right click on a merchant item).",
+	"Gold statistics: this session, today and the last 7 days, in the gold tooltip.",
 	"System windows like the game menu (Esc) and the settings can be moved.",
 	"The Actions page scrolls.",
 }
@@ -351,6 +353,26 @@ L.TOOLTIP_COUNT = "Item count of all characters in the tooltip"
 L.TOOLTIP_COUNT_TT = "Shows how many of an item each of your characters has in the bags and in the bank (as seen the last time the bank was open)."
 L.GOLD_TOOLTIP = "Gold of all characters"
 L.GOLD_TOOLTIP_TT = "The mouse over the money in the bag window shows the gold of all your characters and the total."
+L.GOLD_STATS_OPT = "Gold statistics"
+L.GOLD_STATS_OPT_TT = "Below the gold of your characters: what this character gained or spent in this session, today and in the last 7 days. Also on the Gold tab of the bank view."
+L.GOLD_STATS = "This character"
+L.GOLD_SESSION = "This session"
+L.GOLD_TODAY = "Today"
+L.GOLD_WEEK = "Last 7 days"
+L.RESTOCK = "Restock at merchants"
+L.RESTOCK_TT = "Buys the items on this character's restock list up to the chosen amount when a merchant sells them (gold only). Alt + right click on a merchant item adds it with a full stack (again: removes it). Amounts: /sundry restock add <item> <count>."
+L.RESTOCKED = "Restocked: %s for %s."
+L.RESTOCK_NO_MONEY = "Not enough gold to restock."
+L.RESTOCK_ADDED = "Restocks %s up to %d."
+L.RESTOCK_REMOVED = "No longer restocks %s."
+L.RESTOCK_HELP = "Restock list of this character (/sundry restock add <item link or ID> <count> | remove <item>, or Alt + right click at the merchant):"
+L.RESTOCK_EMPTY = "(empty)"
+L.CMD_RESTOCK = "items bought up to an amount at merchants"
+L.MAIL_SUMMARY = "Report what the mail brought"
+L.MAIL_SUMMARY_TT = "When you close the mailbox, one line in chat with the gold and the number of items you took, also with Blizzard's \"Open all\" button."
+L.MAIL_GOT_BOTH = "From the mail: %s and %d items."
+L.MAIL_GOT_GOLD = "From the mail: %s."
+L.MAIL_GOT_ITEMS = "From the mail: %d items."
 L.REAGENT_DEPOSIT = "Put reagents into the bank"
 L.REAGENT_DEPOSIT_TT = "Moves the contents of the reagent bag into the bank when you open it. Hold Shift while opening the bank to skip it."
 L.REAGENTS_DEPOSITED = "Put %d reagents into the bank."
@@ -696,6 +718,8 @@ if GetLocale() == "deDE" then
 		"Ein Willkommensfenster beim ersten Start; /sundry setup öffnet es erneut.",
 		"Die Anzahl im Tooltip zählt jetzt auch Briefkasten und angelegte Gegenstände (beides abschaltbar).",
 		"Wenn ein anderes Addon dasselbe macht (Bagnon, Bartender, ElvUI, Prat und andere), schaltet Sundry seinen passenden Teil einmal aus und sagt es im Chat.",
+		"Nachkaufliste: Gegenstände werden beim Händler bis zu einer Menge nachgekauft (Alt + Rechtsklick auf eine Händlerware).",
+		"Gold-Statistik: diese Sitzung, heute und die letzten 7 Tage, im Gold-Tooltip.",
 		"Systemfenster wie das Spielmenü (Esc) und die Einstellungen lassen sich verschieben.",
 		"Die Aktionen-Seite lässt sich scrollen.",
 	}
@@ -715,6 +739,26 @@ if GetLocale() == "deDE" then
 	L.TOOLTIP_COUNT_TT = "Zeigt, wie viele von einem Gegenstand jeder deiner Charaktere in den Taschen und in der Bank hat (Bank: Stand beim letzten Öffnen)."
 	L.GOLD_TOOLTIP = "Gold aller Charaktere"
 	L.GOLD_TOOLTIP_TT = "Die Maus über dem Geld im Taschenfenster zeigt das Gold aller deiner Charaktere und die Summe."
+	L.GOLD_STATS_OPT = "Gold-Statistik"
+	L.GOLD_STATS_OPT_TT = "Unter dem Gold deiner Charaktere: was dieser Charakter in dieser Sitzung, heute und in den letzten 7 Tagen eingenommen oder ausgegeben hat. Auch im Reiter Gold der Bankansicht."
+	L.GOLD_STATS = "Dieser Charakter"
+	L.GOLD_SESSION = "Diese Sitzung"
+	L.GOLD_TODAY = "Heute"
+	L.GOLD_WEEK = "Letzte 7 Tage"
+	L.RESTOCK = "Beim Händler nachkaufen"
+	L.RESTOCK_TT = "Kauft die Gegenstände auf der Nachkaufliste dieses Charakters bis zur gewählten Menge nach, wenn ein Händler sie verkauft (nur für Gold). Alt + Rechtsklick auf eine Händlerware nimmt sie mit einem vollen Stapel auf (nochmal: entfernt sie). Mengen: /sundry restock add <Gegenstand> <Anzahl>."
+	L.RESTOCKED = "Nachgekauft: %s für %s."
+	L.RESTOCK_NO_MONEY = "Nicht genug Gold zum Nachkaufen."
+	L.RESTOCK_ADDED = "%s wird bis %d nachgekauft."
+	L.RESTOCK_REMOVED = "%s wird nicht mehr nachgekauft."
+	L.RESTOCK_HELP = "Nachkaufliste dieses Charakters (/sundry restock add <Link oder ID> <Anzahl> | remove <Gegenstand>, oder Alt + Rechtsklick beim Händler):"
+	L.RESTOCK_EMPTY = "(leer)"
+	L.CMD_RESTOCK = "Gegenstände, die beim Händler bis zu einer Menge nachgekauft werden"
+	L.MAIL_SUMMARY = "Melden, was die Post gebracht hat"
+	L.MAIL_SUMMARY_TT = "Beim Schließen des Briefkastens eine Zeile im Chat mit dem Gold und der Zahl der abgeholten Gegenstände, auch mit Blizzards Knopf „Alle öffnen“."
+	L.MAIL_GOT_BOTH = "Aus der Post: %s und %d Gegenstände."
+	L.MAIL_GOT_GOLD = "Aus der Post: %s."
+	L.MAIL_GOT_ITEMS = "Aus der Post: %d Gegenstände."
 	L.REAGENT_DEPOSIT = "Reagenzien in die Bank legen"
 	L.REAGENT_DEPOSIT_TT = "Legt den Inhalt der Reagenzientasche in die Bank, wenn du sie öffnest. Shift beim Öffnen der Bank halten, um es auszulassen."
 	L.REAGENTS_DEPOSITED = "%d Reagenzien in die Bank gelegt."

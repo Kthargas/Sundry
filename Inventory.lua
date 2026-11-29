@@ -213,7 +213,56 @@ local function ReadMoney()
 	end
 end
 
+-- Gold statistics of this character: the change in this session and per day (the last 7 days are kept).
+local sessionStart
+local function Today() return date("%Y-%m-%d") end
+
+local function TrackMoney()
+	local money = GetMoney()
+	if S.IsSecret(money) or not S.char then return end
+	sessionStart = sessionStart or money
+	local days = type(S.char.goldDays) == "table" and S.char.goldDays or {}
+	S.char.goldDays = days
+	local today = Today()
+	local day = days[today]
+	if not day then
+		day = { first = money }
+		days[today] = day
+		-- keep a week
+		local keys = {}
+		for key in pairs(days) do keys[#keys + 1] = key end
+		table.sort(keys)
+		for i = 1, #keys - 7 do days[keys[i]] = nil end
+	end
+	day.last = money
+end
+
+-- { label, change } lines for the gold tooltip
+function M:GoldStats()
+	TrackMoney()
+	local lines = {}
+	local money = GetMoney()
+	if S.IsSecret(money) or not sessionStart then return lines end
+	lines[#lines + 1] = { L.GOLD_SESSION, money - sessionStart }
+	local days = S.char.goldDays or {}
+	local today = days[Today()]
+	if today then lines[#lines + 1] = { L.GOLD_TODAY, (today.last or money) - today.first } end
+	local week = 0
+	for _, day in pairs(days) do week = week + ((day.last or day.first) - day.first) end
+	lines[#lines + 1] = { L.GOLD_WEEK, week }
+	return lines
+end
+
+local function Change(value)
+	local text = Money(math.abs(value))
+	if value > 0 then return "|cff40ff40+|r " .. text end
+	if value < 0 then return "|cffff4040-|r " .. text end
+	return text
+end
+M.GoldChange = Change
+
 local function ScanMoney()
+	TrackMoney()
 	ReadMoney()
 	if M.view and M.view:IsShown() then M:Refresh() end
 end
@@ -353,6 +402,13 @@ local function GoldTooltip(owner)
 	local rows, total = M:GoldRows()
 	for _, row in ipairs(rows) do GameTooltip:AddDoubleLine(row[1], Money(row[2]), 1, 1, 1, 1, 1, 1) end
 	if #rows > 1 then GameTooltip:AddDoubleLine(L.COUNT_TOTAL, Money(total), 1, 0.82, 0, 1, 1, 1) end
+	if S:Get("bags", "goldStats") then
+		GameTooltip:AddLine(" ")
+		GameTooltip:AddLine(L.GOLD_STATS)
+		for _, line in ipairs(M:GoldStats()) do
+			GameTooltip:AddDoubleLine(line[1], Change(line[2]), 1, 1, 1, 1, 1, 1)
+		end
+	end
 	GameTooltip:Show()
 end
 
@@ -950,6 +1006,11 @@ function M:Refresh()
 		if #rows > 1 then
 			y = y - 4
 			y = Line(f, y, "|cffffd100" .. L.COUNT_TOTAL .. "|r", Money(total))
+		end
+		if S:Get("bags", "goldStats") then
+			y = y - 12
+			y = Line(f, y, "|cffffd100" .. L.GOLD_STATS .. "|r", "")
+			for _, line in ipairs(self:GoldStats()) do y = Line(f, y, line[1], Change(line[2])) end
 		end
 	end
 	for i = used.buttons + 1, #f.buttons do f.buttons[i]:Hide() end

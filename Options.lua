@@ -146,6 +146,7 @@ function O:BuildLoot(category, layout)
 	local stack = Dep(self:Checkbox(category, "loot", "stackBuy", L.STACK_BUY, L.STACK_BUY_TT))
 	Dep(self:Slider(category, "loot", "stackConfirm", L.STACK_CONFIRM, L.STACK_CONFIRM_TT, 0, 100, 5, Gold), stack,
 		function() return S.db.loot.stackBuy end)
+	Dep(self:Checkbox(category, "loot", "restock", L.RESTOCK, L.RESTOCK_TT))
 	Dep(self:Checkbox(category, "loot", "deleteText", L.DELETE_TEXT, L.DELETE_TEXT_TT))
 end
 
@@ -176,6 +177,7 @@ function O:BuildBags(category, layout)
 	Dep(self:Checkbox(category, "bags", "countMail", L.COUNT_MAIL_OPT, L.COUNT_MAIL_OPT_TT))
 	Dep(self:Checkbox(category, "bags", "countEquipped", L.COUNT_EQUIPPED_OPT, L.COUNT_EQUIPPED_OPT_TT))
 	Dep(self:Checkbox(category, "bags", "goldTooltip", L.GOLD_TOOLTIP, L.GOLD_TOOLTIP_TT))
+	Dep(self:Checkbox(category, "bags", "goldStats", L.GOLD_STATS_OPT, L.GOLD_STATS_OPT_TT))
 	Dep(self:Checkbox(category, "bags", "reagentDeposit", L.REAGENT_DEPOSIT, L.REAGENT_DEPOSIT_TT))
 
 	Header(layout, L.SECTION_BAGS)
@@ -282,6 +284,7 @@ function O:BuildAuto(category, layout)
 	Header(layout, L.SECTION_NPC)
 	Dep(self:Checkbox(category, "auto", "gossip", L.AUTO_GOSSIP, L.AUTO_GOSSIP_TT))
 	Dep(self:Checkbox(category, "auto", "openMail", L.AUTO_MAIL, L.AUTO_MAIL_TT))
+	Dep(self:Checkbox(category, "auto", "mailSummary", L.MAIL_SUMMARY, L.MAIL_SUMMARY_TT))
 	Dep(self:Checkbox(category, "auto", "trainAll", L.AUTO_TRAINER, L.AUTO_TRAINER_TT))
 	Header(layout, L.SECTION_PLAYERS)
 	Dep(self:Checkbox(category, "auto", "declineDuels", L.AUTO_DUELS, nil))

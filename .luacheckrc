@@ -238,4 +238,9 @@ read_globals = {
 	"PlaySound",
 	"SOUNDKIT",
 	"GetInboxItemLink",
+	"GetMerchantItemCostInfo",
+	"GetMerchantItemID",
+	"GetMerchantNumItems",
+	"GetItemCount",
+	"AutoLootMailItem",
 }

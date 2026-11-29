@@ -292,6 +292,54 @@ local function CreateMailButton()
 	M.mailButton = b
 end
 
+-- What the mailbox gave: gold and items taken while it was open (Blizzard's "Open all" button too),
+-- one line in chat when it closes.
+local mailGot
+local function MailMoney()
+	if not mailGot then return end
+	local money = GetMoney()
+	if S.IsSecret(money) then return end
+	if money > mailGot.money then mailGot.gold = mailGot.gold + (money - mailGot.money) end
+	mailGot.money = money
+end
+
+local function MailItems(index, attachment)
+	if not mailGot then return end
+	if attachment then
+		local _, _, _, count = GetInboxItem(index, attachment)
+		mailGot.items = mailGot.items + (count or 1)
+	else
+		for a = 1, (ATTACHMENTS_MAX_RECEIVE or 16) do
+			local name, _, _, count = GetInboxItem(index, a)
+			if name then mailGot.items = mailGot.items + (count or 1) end
+		end
+	end
+end
+
+local function MailSummary()
+	local got = mailGot
+	mailGot = nil
+	if not (got and S:Get("auto", "mailSummary")) then return end
+	if got.gold <= 0 and got.items <= 0 then return end
+	local money = GetMoneyString and GetMoneyString(got.gold, true) or tostring(got.gold)
+	if got.gold > 0 and got.items > 0 then
+		S.Print(L.MAIL_GOT_BOTH:format(money, got.items))
+	elseif got.gold > 0 then
+		S.Print(L.MAIL_GOT_GOLD:format(money))
+	else
+		S.Print(L.MAIL_GOT_ITEMS:format(got.items))
+	end
+end
+
+-- The take functions are hooked after they run; the letter still lists its attachments until the
+-- server answers.
+local function WatchMail()
+	if M.mailWatched then return end
+	M.mailWatched = true
+	S.Hook("TakeInboxItem", function(index, attachment) MailItems(index, attachment) end)
+	S.Hook("AutoLootMailItem", function(index) MailItems(index) end)
+end
+
 ------------------------------------------------------------------------
 -- Trainer: "Learn all"
 ------------------------------------------------------------------------
@@ -342,8 +390,19 @@ function M:Init()
 	S:On("PETITION_SHOW", OnPetition)
 	S:On("PARTY_INVITE_REQUEST", OnPartyInvite)
 	S:On("RESURRECT_REQUEST", OnResurrect)
-	S:On("MAIL_SHOW", function() CreateMailButton(); M:Apply() end)
-	S:On("MAIL_CLOSED", function() taking = nil end)
+	S:On("MAIL_SHOW", function()
+		CreateMailButton()
+		WatchMail()
+		local money = GetMoney()
+		mailGot = { money = S.IsSecret(money) and 0 or money, gold = 0, items = 0 }
+		M:Apply()
+	end)
+	S:On("PLAYER_MONEY", MailMoney)
+	S:On("MAIL_CLOSED", function()
+		taking = nil
+		MailMoney()
+		MailSummary()
+	end)
 	S.OnAddonLoaded("Blizzard_TrainerUI", function() CreateTrainerButton(); M:Apply() end)
 end
 
