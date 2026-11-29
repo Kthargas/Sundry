@@ -10,7 +10,8 @@ S:RegisterModule("inventory", M)
 --
 -- Saved in SundryDB.inventory (for all characters, not in the settings profiles):
 --   chars[Name-Realm] = { name, realm, class, money, bags = { item, ... }, bank = { item, ... },
---                         bagsTime, bankTime }    item = { link, count, group }
+--                         mail = { item, ... }, equipped = { item, ... },
+--                         bagsTime, bankTime, mailTime }    item = { link, count, group }
 --   warband = { items = { item, ... }, money, time }   (only where the client has a warband bank)
 
 local C = C_Container
@@ -127,7 +128,7 @@ end
 ------------------------------------------------------------------------
 local inv, me
 local bankOpen
-local index          -- [itemID] = { [charKey] = { bags = n, bank = n } }, built when needed
+local index          -- [itemID] = { [charKey] = { bags = n, bank = n, mail = n, equipped = n } }, built when needed
 local warbandIndex   -- [itemID] = n
 local known = {}     -- links seen in this session (new items without C_NewItems)
 local knownReady
@@ -169,6 +170,36 @@ local function ScanBank()
 	Changed()
 end
 
+-- What is equipped (counts in the tooltip like the bags do)
+local function ScanEquipped()
+	if not me then return end
+	local items = {}
+	for slot = 1, 19 do
+		local link = GetInventoryItemLink("player", slot)
+		if link and S.Readable(link) then items[#items + 1] = { link, 1 } end
+	end
+	me.equipped = items
+	Changed()
+end
+
+-- Attachments in the mailbox, read while it is open
+local function ScanMail()
+	if not me or not GetInboxNumItems then return end
+	local items = {}
+	local per = ATTACHMENTS_MAX_RECEIVE or 16
+	for i = 1, GetInboxNumItems() do
+		for j = 1, per do
+			local link = GetInboxItemLink and GetInboxItemLink(i, j)
+			if link and S.Readable(link) then
+				local count = select(4, GetInboxItem(i, j))
+				items[#items + 1] = { link, (S.Readable(count) and tonumber(count)) or 1 }
+			end
+		end
+	end
+	me.mail, me.mailTime = items, time()
+	Changed()
+end
+
 local function ReadMoney()
 	if not me then return end
 	local money = GetMoney()
@@ -198,16 +229,19 @@ local function Queue(key, fn, delay)
 	end)
 end
 
+-- Places that count; mail and equipped items only when their switch is on.
+local PLACES = { "bags", "bank", "mail", "equipped" }
+
 local function BuildIndex()
 	index, warbandIndex = {}, {}
 	for key, char in pairs(inv.chars) do
-		for _, place in ipairs({ "bags", "bank" }) do
+		for _, place in ipairs(PLACES) do
 			for _, item in ipairs(char[place] or {}) do
 				local id = ItemID(item[1])
 				if id then
 					local perItem = index[id] or {}
 					index[id] = perItem
-					local entry = perItem[key] or { bags = 0, bank = 0 }
+					local entry = perItem[key] or { bags = 0, bank = 0, mail = 0, equipped = 0 }
 					perItem[key] = entry
 					entry[place] = entry[place] + (item[2] or 1)
 				end
@@ -246,6 +280,8 @@ local function Places(entry)
 	local parts = {}
 	if entry.bags > 0 then parts[#parts + 1] = L.COUNT_BAGS:format(entry.bags) end
 	if entry.bank > 0 then parts[#parts + 1] = L.COUNT_BANK:format(entry.bank) end
+	if entry.mail > 0 then parts[#parts + 1] = L.COUNT_MAIL:format(entry.mail) end
+	if entry.equipped > 0 then parts[#parts + 1] = L.COUNT_EQUIPPED:format(entry.equipped) end
 	return table.concat(parts, ", ")
 end
 
@@ -259,18 +295,24 @@ local function AddCounts(tt, id)
 	local perItem, warband = index[id], warbandIndex[id]
 	if not perItem and not warband then return end
 	local rows, total = {}, 0
+	local useMail, useEquipped = S:Get("bags", "countMail"), S:Get("bags", "countEquipped")
 	for _, entry in ipairs(Characters()) do
-		local counts = perItem and perItem[entry.key]
-		if counts and counts.bags + counts.bank > 0 then
-			rows[#rows + 1] = { CharName(entry.char, entry.key), Places(counts), mine = entry.char == me, bank = counts.bank }
-			total = total + counts.bags + counts.bank
+		local c = perItem and perItem[entry.key]
+		if c then
+			local counts = { bags = c.bags, bank = c.bank, mail = useMail and c.mail or 0, equipped = useEquipped and c.equipped or 0 }
+			local sum = counts.bags + counts.bank + counts.mail + counts.equipped
+			if sum > 0 then
+				rows[#rows + 1] = { CharName(entry.char, entry.key), Places(counts), mine = entry.char == me,
+					bank = counts.bank + counts.mail, equipped = counts.equipped }
+				total = total + sum
+			end
 		end
 	end
 	if warband and warband > 0 then
 		rows[#rows + 1] = { L.WARBAND, L.COUNT_BANK:format(warband) }
 		total = total + warband
 	end
-	-- nothing Blizzard does not show already: only what this character carries
+	-- nothing worth a line: only what this character carries in its bags or wears
 	if #rows == 0 or (#rows == 1 and rows[1].mine and rows[1].bank == 0) then return end
 	tt:AddLine(" ")
 	for _, row in ipairs(rows) do tt:AddDoubleLine(row[1], row[2], 1, 1, 1, 1, 1, 1) end
@@ -962,6 +1004,9 @@ function M:Init()
 
 	ScanBags()
 	ScanMoney()
+	ScanEquipped()
+	S:On("PLAYER_EQUIPMENT_CHANGED", function() Queue("equipped", ScanEquipped) end)
+	S:On("MAIL_INBOX_UPDATE", function() Queue("mail", ScanMail) end)
 	S:On("BAG_UPDATE_DELAYED", function()
 		Queue("bags", ScanBags)
 		if bankOpen then Queue("bank", ScanBank) end

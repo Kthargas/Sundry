@@ -29,7 +29,7 @@ local defaults = {
 	},
 	bags = {
 		fillTop = true, reagentDock = true, itemLevel = true, newGlow = true,
-		bankButton = true, tooltipCount = true, goldTooltip = true, reagentDeposit = false,
+		bankButton = true, tooltipCount = true, countMail = true, countEquipped = true, goldTooltip = true, reagentDeposit = false,
 		bagFrame = true, bagFade = false, bagAlpha = 0, bagCollapse = true,
 		bagDirection = "BLIZZARD",
 	},
@@ -210,14 +210,42 @@ function S.CharKey()
 	return (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?")
 end
 
-function S.SetOwnProfile(own)
-	if (S.char.own and true or false) == own then return end
-	S.char.own = own or nil
-	local key = S.CharKey()
-	if own and type(S.root.profiles[key]) ~= "table" then
-		S.root.profiles[key] = CopyTable(S.root.profiles[S.SHARED])
+-- Old settings from test versions before the release, moved to where they belong now.
+local function Migrate(db)
+	-- one switch for accepting and turning in quests (test versions before the release)
+	if type(db.auto) == "table" and db.auto.quests ~= nil then
+		db.auto.questAccept = db.auto.quests or nil
+		db.auto.questTurnIn = db.auto.quests or nil
+		db.auto.quests = nil
 	end
-	StaticPopup_Show("SUNDRY_RELOAD")
+	-- settings that moved to the page they belong to (test versions before the release)
+	for _, move in ipairs({
+		{ "bars", "bags", { "bagFrame", "bagFade", "bagAlpha", "bagCollapse" } },
+		{ "bars", "chat", { "errors" } },
+		{ "bars", "tooltip", { "classColors", "hitText" } },
+	}) do
+		local from = db[move[1]]
+		if type(from) == "table" then
+			db[move[2]] = type(db[move[2]]) == "table" and db[move[2]] or {}
+			for _, field in ipairs(move[3]) do
+				if from[field] ~= nil then
+					if db[move[2]][field] == nil then db[move[2]][field] = from[field] end
+					from[field] = nil
+				end
+			end
+		end
+	end
+	if type(db.bars) == "table" then db.bars.microStyle = nil end
+	if type(db.bags) == "table" then db.bags.bagStyle = nil end
+	Merge(db, defaults)
+	return db
+end
+
+-- Make another profile the live settings at once (no reload): every module applies its settings again.
+function S.ActivateProfile(name)
+	S.db = Migrate(S.root.profiles[name])
+	for _, mname in ipairs(S.order) do S:Apply(mname) end
+	if S.modules.options and S.modules.options.Refresh then S.modules.options:Refresh() end
 end
 
 function S.ResetAll()
@@ -227,17 +255,6 @@ function S.ResetAll()
 	S.char.windows = {}
 	ReloadUI()
 end
-
-StaticPopupDialogs["SUNDRY_RELOAD"] = {
-	text = L.RELOAD_PROFILE,
-	button1 = L.RELOAD_NOW,
-	button2 = L.RELOAD_LATER,
-	OnAccept = function() ReloadUI() end,
-	timeout = 0,
-	whileDead = true,
-	hideOnEscape = true,
-	preferredIndex = 3,
-}
 
 StaticPopupDialogs["SUNDRY_RESET_ALL"] = {
 	text = L.RESET_CONFIRM,
@@ -258,6 +275,7 @@ boot:RegisterEvent("ADDON_LOADED")
 boot:RegisterEvent("PLAYER_LOGIN")
 boot:SetScript("OnEvent", function(_, event, arg1)
 	if event == "ADDON_LOADED" and arg1 == ADDON then
+		local fresh = SundryDB == nil
 		SundryDB = SundryDB or {}
 		local root = SundryDB
 		root.profiles = root.profiles or {}
@@ -270,37 +288,19 @@ boot:SetScript("OnEvent", function(_, event, arg1)
 		root.chars[key] = char
 		char.windows = char.windows or {}
 		char.chatHistory = char.chatHistory or {}
-		local name = char.own and key or S.SHARED
-		if type(root.profiles[name]) ~= "table" then root.profiles[name] = CopyTable(shared) end
-		local db = root.profiles[name]
-		-- one switch for accepting and turning in quests (test versions before the release)
-		if type(db.auto) == "table" and db.auto.quests ~= nil then
-			db.auto.questAccept = db.auto.quests or nil
-			db.auto.questTurnIn = db.auto.quests or nil
-			db.auto.quests = nil
-		end
-		-- settings that moved to the page they belong to (test versions before the release)
-		for _, move in ipairs({
-			{ "bars", "bags", { "bagFrame", "bagFade", "bagAlpha", "bagCollapse" } },
-			{ "bars", "chat", { "errors" } },
-			{ "bars", "tooltip", { "classColors", "hitText" } },
-		}) do
-			local from = db[move[1]]
-			if type(from) == "table" then
-				db[move[2]] = type(db[move[2]]) == "table" and db[move[2]] or {}
-				for _, field in ipairs(move[3]) do
-					if from[field] ~= nil then
-						if db[move[2]][field] == nil then db[move[2]][field] = from[field] end
-						from[field] = nil
-					end
-				end
-			end
-		end
-		if type(db.bars) == "table" then db.bars.microStyle = nil end
-		if type(db.bags) == "table" then db.bags.bagStyle = nil end
-		Merge(db, defaults)
+		-- 1.2.0: profiles have names; "own settings for this character" becomes a profile named after it.
+		if char.own and type(root.profiles[key]) ~= "table" then root.profiles[key] = CopyTable(shared) end
+		local name = S.Kit.ProfileFor(root, char, key, S.SHARED)
+		local db = Migrate(root.profiles[name])
 		S.root, S.char, S.db = root, char, db
+		S.Kit.Setup({
+			title = L.TITLE, icon = S.ICON, root = root, char = char, charKey = key, shared = S.SHARED,
+			version = S.version, fresh = fresh, news = L.NEWS, welcome = S.WelcomePages,
+			conflicts = S.CONFLICTS, activate = S.ActivateProfile,
+		})
 	elseif event == "PLAYER_LOGIN" then
+		-- other addons that do the same job: their part of Sundry pauses once (Kit)
+		S.Kit.CheckConflicts(S.db)
 		for _, name in ipairs(S.order) do
 			local m = S.modules[name]
 			local ok, err = pcall(function()
@@ -310,6 +310,7 @@ boot:SetScript("OnEvent", function(_, event, arg1)
 			if not ok then geterrorhandler()(err) end
 		end
 		S.ready = true
+		S.Kit.Start()
 	end
 end)
 
@@ -399,6 +400,8 @@ local COMMANDS = {
 	{ "copy", L.CMD_COPY },
 	{ "flights", L.CMD_FLIGHTS },
 	{ "inspect", L.CMD_INSPECT },
+	{ "profiles", L.CMD_PROFILES },
+	{ "setup", L.CMD_SETUP },
 	{ "reset", L.CMD_RESET },
 }
 
@@ -434,6 +437,12 @@ SlashCmdList.SUNDRY = function(msg)
 		S.modules.flight:Export()
 	elseif cmd == "inspect" then
 		S.Inspect()
+	elseif cmd == "profiles" or cmd == "profile" then
+		S.Kit.ShowManager()
+	elseif cmd == "setup" or cmd == "welcome" then
+		S.Kit.ShowWelcome()
+	elseif cmd == "news" then
+		S.Kit.ShowNews()
 	elseif cmd == "reset" then
 		StaticPopup_Show("SUNDRY_RESET_ALL")
 	else

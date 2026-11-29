@@ -3,7 +3,7 @@
 ## Notes: Many small tweaks in one addon: fast loot, movable windows that remember their place, a tidier micro menu and bag bar, chat and tooltip helpers. Everything can be switched on and off.
 ## Notes-deDE: Viele kleine Verbesserungen in einem Addon: Fast Loot, verschiebbare Fenster mit gemerkter Position, aufgeräumtes Mikromenü und Taschenleiste, Chat- und Tooltip-Helfer. Alles einzeln schaltbar.
 ## Author: Kthargas
-## Version: 1.1.0
+## Version: 1.2.0
 ## IconTexture: Interface\AddOns\Sundry\Textures\Icon
 ## SavedVariables: SundryDB
 ## AddonCompartmentFunc: Sundry_OnAddonCompartmentClick
@@ -13,6 +13,7 @@
 ## X-License: MIT
 
 Locales.lua
+Kit.lua
 Core.lua
 Loot.lua
 Windows.lua
@@ -27,3 +28,4 @@ FlightData.lua
 Flight.lua
 Minimap.lua
 Options.lua
+Setup.lua

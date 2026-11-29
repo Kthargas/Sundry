@@ -45,7 +45,7 @@ everything that acts on its own (automation) starts off.
 - **Bank view** (button in the bag window or `/sundry bank`): the bank of every character as it was the last
   time it was open, their bags, the warband bank (where there is one) and the gold of all characters, with a
   **search over all characters**.
-- **Item count of all characters in the tooltip** (bags and bank), gold of all characters on the money in the bag
+- **Item count of all characters in the tooltip** (bags, bank, mailbox and equipped), gold of all characters on the money in the bag
   window, item level and a glow for new items on the bag slots, reagents into the bank when it opens (optional).
 
 ### Menu & action bars
@@ -71,6 +71,11 @@ everything that acts on its own (automation) starts off.
 - Skip the only option of vendors, flight masters, innkeepers, trainers and bankers.
 - Decline duels and guild invites, accept group invites from friends and resurrections.
 - "Take all" button in the mailbox and "Learn all" button at trainers.
+
+### Profiles, setup and other addons
+- **Named profiles** that switch at once, with copy, delete, export and import as text (`/sundry profiles`).
+- A welcome window on the first start (`/sundry setup`) and a "What's new" window after updates.
+- Plays nicely with others: when Bagnon, Bartender, ElvUI, Prat, BlizzMove or a similar addon is loaded, Sundry turns its matching part off once and tells you.
 
 ### Camera, sound & travel
 - **Flight time bar**: where you are flying and how long it still takes (each route is measured on its first

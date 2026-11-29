@@ -33,11 +33,6 @@ L.MODULE_TT_CHAT = "Input history with the arrow keys, links, channel names, cop
 L.MODULE_TT_AUTO = "Quests, gossip, invites, mail and trainers. Every single automation is off until you switch it on."
 L.MODULE_TT_BAGS = "Bag window (slots from the top left, reagent bag below, item level), bank view of all characters, item counts in the tooltip and bag bar (frame, folding, fading)."
 L.MODULE_TT_MISC = "Camera distance, flight time bar, screenshots, muted sounds, /rl."
-L.OWN_PROFILE = "Own settings for this character"
-L.OWN_PROFILE_TT = "Off: this character uses the settings shared by all characters. On: it gets its own copy of them. Switching reloads the UI."
-L.RELOAD_PROFILE = "Sundry: this character now uses other settings.\n\nReload the UI now?"
-L.RELOAD_NOW = "Reload now"
-L.RELOAD_LATER = "Later"
 L.MINIMAP_BUTTON = "Minimap button"
 L.MINIMAP_BUTTON_TT = "Click: options. With Mundi the button can also sit in the addon button window."
 
@@ -304,6 +299,40 @@ L.CMD_MUTE = "muted sounds"
 L.CMD_COPY = "copy the chat"
 L.CMD_INSPECT = "list the frame under the mouse and its textures"
 L.CMD_RESET = "reset all settings"
+L.CMD_PROFILES = "manage profiles"
+L.CMD_SETUP = "open the welcome window again"
+
+-- 1.2.0
+L.COUNT_MAIL = "Mail %d"
+L.COUNT_EQUIPPED = "Equipped %d"
+L.COUNT_MAIL_OPT = "Count the mailbox"
+L.COUNT_MAIL_OPT_TT = "Attachments in the mailbox count too (as they were when the mailbox was last open)."
+L.COUNT_EQUIPPED_OPT = "Count equipped items"
+L.COUNT_EQUIPPED_OPT_TT = "What a character wears counts too."
+L.CONFLICT_BAGWINDOW = "the bag window tweaks"
+L.CONFLICT_COUNTS = "the item counts in the tooltip"
+L.CONFLICT_BARS = "the micro menu and bag bar frames and the action bar art"
+L.CONFLICT_WINDOWS = "moving windows"
+L.CONFLICT_TOOLTIP = "tooltip at the mouse and its health bar"
+L.CONFLICT_CHAT = "chat links, channel names, chat buttons and the input box position"
+L.CONFLICT_QUESTS = "accepting and turning in quests"
+L.WELCOME_MODULES = "What should Sundry take care of?"
+L.WELCOME_MODULES_TEXT = "Every area can be switched off as a whole. Single features follow on the next page and in the options."
+L.WELCOME_FAVOURITES = "The most popular features"
+L.WELCOME_FAVOURITES_TEXT = "Switch on what you want. Automation acts on its own, so it starts off; hold Shift to skip it once."
+L.WELCOME_FINISH = "Ready"
+L.WELCOME_FINISH_TEXT = "Everything else waits in Esc > Options > AddOns > Sundry. /sundry lists the commands."
+L.WELCOME_BANK_TT = "The bank, bags and gold of all your characters, with a search."
+L.WELCOME_MINIMAP_TT = "Click: options. Mundi can collect it into its button window."
+L.WELCOME_OPTIONS = "Open the options"
+L.WELCOME_OPTIONS_TT = "All features, one page per area."
+L.NEWS = {
+	"Named profiles: switch at once without a reload, copy, delete, export and import them (Actions > Profiles).",
+	"A welcome window on the first start; /sundry setup opens it again.",
+	"Item counts in the tooltip include the mailbox and equipped items (each can be switched off).",
+	"When another addon does the same job (Bagnon, Bartender, ElvUI, Prat and others), Sundry turns its matching part off once and says so in chat.",
+	"The Actions page scrolls.",
+}
 L.CMD_RL = "reload the UI"
 L.INSPECT_NONE = "There is no clickable frame under the mouse."
 L.INSPECT_ART = "Art under the mouse:"
@@ -380,11 +409,6 @@ if GetLocale() == "deDE" then
 	L.MODULE_TT_AUTO = "Quests, Gespräche, Einladungen, Post und Lehrer. Jede einzelne Automatik bleibt aus, bis du sie einschaltest."
 	L.MODULE_TT_BAGS = "Taschenfenster (Plätze von oben links, Reagenzientasche darunter, Itemlevel), Bankansicht aller Charaktere, Anzahl im Tooltip und Taschenleiste (Rahmen, Einklappen, Ausblenden)."
 	L.MODULE_TT_MISC = "Kameradistanz, Flugzeit-Leiste, Screenshots, stummgeschaltete Sounds, /rl."
-	L.OWN_PROFILE = "Eigene Einstellungen für diesen Charakter"
-	L.OWN_PROFILE_TT = "Aus: Dieser Charakter nutzt die Einstellungen, die alle Charaktere teilen. An: Er bekommt eine eigene Kopie davon. Umschalten lädt die Oberfläche neu."
-	L.RELOAD_PROFILE = "Sundry: Dieser Charakter nutzt jetzt andere Einstellungen.\n\nOberfläche jetzt neu laden?"
-	L.RELOAD_NOW = "Jetzt neu laden"
-	L.RELOAD_LATER = "Später"
 	L.MINIMAP_BUTTON = "Minimap-Button"
 	L.MINIMAP_BUTTON_TT = "Klick: Optionen. Mit Mundi kann der Button auch im Addon-Button-Fenster sitzen."
 
@@ -640,6 +664,39 @@ if GetLocale() == "deDE" then
 	L.CMD_COPY = "Chat kopieren"
 	L.CMD_INSPECT = "Rahmen unter der Maus und seine Texturen auflisten"
 	L.CMD_RESET = "alle Einstellungen zurücksetzen"
+	L.CMD_PROFILES = "Profile verwalten"
+	L.CMD_SETUP = "Willkommensfenster erneut öffnen"
+
+	L.COUNT_MAIL = "Post %d"
+	L.COUNT_EQUIPPED = "Angelegt %d"
+	L.COUNT_MAIL_OPT = "Briefkasten mitzählen"
+	L.COUNT_MAIL_OPT_TT = "Anhänge im Briefkasten zählen mit (so, wie er zuletzt offen war)."
+	L.COUNT_EQUIPPED_OPT = "Angelegte Gegenstände mitzählen"
+	L.COUNT_EQUIPPED_OPT_TT = "Was ein Charakter trägt, zählt mit."
+	L.CONFLICT_BAGWINDOW = "die Änderungen am Taschenfenster"
+	L.CONFLICT_COUNTS = "die Anzahl im Tooltip"
+	L.CONFLICT_BARS = "die Rahmen von Mikromenü und Taschenleiste und die Leistengrafik"
+	L.CONFLICT_WINDOWS = "das Verschieben der Fenster"
+	L.CONFLICT_TOOLTIP = "Tooltip an der Maus und seine Lebensleiste"
+	L.CONFLICT_CHAT = "Chat-Links, Kanalnamen, Chat-Knöpfe und die Lage des Eingabefelds"
+	L.CONFLICT_QUESTS = "das Annehmen und Abgeben von Quests"
+	L.WELCOME_MODULES = "Worum soll sich Sundry kümmern?"
+	L.WELCOME_MODULES_TEXT = "Jeder Bereich lässt sich als Ganzes ausschalten. Einzelne Funktionen folgen auf der nächsten Seite und in den Optionen."
+	L.WELCOME_FAVOURITES = "Die beliebtesten Funktionen"
+	L.WELCOME_FAVOURITES_TEXT = "Schalte ein, was du möchtest. Automatik handelt von selbst, deshalb ist sie zuerst aus; mit gedrückter Umschalttaste überspringst du sie einmal."
+	L.WELCOME_FINISH = "Fertig"
+	L.WELCOME_FINISH_TEXT = "Alles andere wartet unter Esc > Optionen > AddOns > Sundry. /sundry zeigt die Befehle."
+	L.WELCOME_BANK_TT = "Bank, Taschen und Gold all deiner Charaktere, mit Suche."
+	L.WELCOME_MINIMAP_TT = "Klick: Optionen. Mundi kann ihn in sein Button-Fenster aufnehmen."
+	L.WELCOME_OPTIONS = "Optionen öffnen"
+	L.WELCOME_OPTIONS_TT = "Alle Funktionen, eine Seite pro Bereich."
+	L.NEWS = {
+		"Profile mit Namen: sofort wechseln ohne Neuladen, kopieren, löschen, exportieren und importieren (Aktionen > Profile).",
+		"Ein Willkommensfenster beim ersten Start; /sundry setup öffnet es erneut.",
+		"Die Anzahl im Tooltip zählt jetzt auch Briefkasten und angelegte Gegenstände (beides abschaltbar).",
+		"Wenn ein anderes Addon dasselbe macht (Bagnon, Bartender, ElvUI, Prat und andere), schaltet Sundry seinen passenden Teil einmal aus und sagt es im Chat.",
+		"Die Aktionen-Seite lässt sich scrollen.",
+	}
 	L.CMD_RL = "Oberfläche neu laden"
 	L.INSPECT_NONE = "Unter der Maus ist kein anklickbarer Rahmen."
 	L.INSPECT_ART = "Grafik unter der Maus:"

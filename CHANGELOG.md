@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0 - 2026-11-29
+
+- **Welcome window** on the first start: which areas Sundry takes care of, the most popular features, bank view and minimap button, in three steps. `/sundry setup` opens it again.
+- **What's new** after an update: a small window lists the changes (can be switched off).
+- **Named profiles**: choose the profile in the options, switching works at once without a reload. Create, copy, delete, export and import profiles as text (Actions > Profiles, `/sundry profiles`). "Own settings for this character" becomes a profile named after the character.
+- **Other addons**: when an addon is loaded that does the same job (Bagnon, Baganator, AdiBags, ArkInventory, BetterBags, Bartender4, Dominos, ElvUI, BlizzMove, MoveAny, TipTac, Prat, Chattynator and others), Sundry turns its matching settings off once and says so in chat. Turned back on, they stay on.
+- **Item counts in the tooltip** include the mailbox (as it was when last open) and equipped items. Both can be switched off.
+- The Actions page scrolls.
+- The minimap button and the profile and welcome windows come from Kit, the groundwork Sundry shares with Fray and Mundi.
+
 ## 1.1.0 - 2026-11-29
 
 - **Bank view** (button in the bag window, `/sundry bank`): the bank of every character as it was the last time it was open, slot by slot like Blizzard's bank window (built from its own templates: frame, item slots, search box, tabs, money), the bags of every character, the warband bank only where the client has one, and the gold of all characters. "Forget" removes a character that no longer exists.

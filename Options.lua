@@ -118,10 +118,7 @@ function O:BuildGeneral(category, layout)
 	end
 
 	Header(layout, L.SECTION_GENERAL)
-	local own = self:Proxy(category, "CHAR_OWN", Settings.VarType.Boolean, L.OWN_PROFILE, false,
-		function() return S.char.own and true or false end,
-		function(value) S.SetOwnProfile(value) end)
-	Settings.CreateCheckbox(category, own, L.OWN_PROFILE_TT)
+	self.settings[#self.settings + 1] = S.Kit.ProfileSetting(category, "SUNDRY_PROFILE")
 	local minimap = self:Proxy(category, "MINIMAP_SHOW", Settings.VarType.Boolean, L.MINIMAP_BUTTON, true,
 		function() return not S.db.minimap.hide end,
 		function(value)
@@ -129,6 +126,7 @@ function O:BuildGeneral(category, layout)
 			S.modules.minimap:Refresh()
 		end)
 	Settings.CreateCheckbox(category, minimap, L.MINIMAP_BUTTON_TT)
+	self.settings[#self.settings + 1] = S.Kit.NewsSetting(category, "SUNDRY_NEWS")
 end
 
 function O:BuildLoot(category, layout)
@@ -175,6 +173,8 @@ function O:BuildBags(category, layout)
 	Header(layout, L.SECTION_BANK)
 	Dep(self:Checkbox(category, "bags", "bankButton", L.BANK_BUTTON, L.BANK_BUTTON_OPT_TT))
 	Dep(self:Checkbox(category, "bags", "tooltipCount", L.TOOLTIP_COUNT, L.TOOLTIP_COUNT_TT))
+	Dep(self:Checkbox(category, "bags", "countMail", L.COUNT_MAIL_OPT, L.COUNT_MAIL_OPT_TT))
+	Dep(self:Checkbox(category, "bags", "countEquipped", L.COUNT_EQUIPPED_OPT, L.COUNT_EQUIPPED_OPT_TT))
 	Dep(self:Checkbox(category, "bags", "goldTooltip", L.GOLD_TOOLTIP, L.GOLD_TOOLTIP_TT))
 	Dep(self:Checkbox(category, "bags", "reagentDeposit", L.REAGENT_DEPOSIT, L.REAGENT_DEPOSIT_TT))
 
@@ -317,24 +317,33 @@ function O:CreateActionsPanel()
 	divider:SetAtlas("Options_HorizontalDivider", true)
 	divider:SetPoint("TOP", 0, -50)
 
-	local y = -70
+	-- the rows scroll below the title (more rows than fit into the settings window)
+	local scroll = CreateFrame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate")
+	scroll:SetPoint("TOPLEFT", 0, -60)
+	scroll:SetPoint("BOTTOMRIGHT", -28, 4)
+	local content = CreateFrame("Frame", nil, scroll)
+	content:SetSize(560, 10)
+	scroll:SetScrollChild(content)
+	panel:SetScript("OnSizeChanged", function(_, w) content:SetWidth(math.max(400, (w or 0) - 30)) end)
+
+	local y = -10
 	local function Section(text)
-		local fs = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightLarge")
+		local fs = content:CreateFontString(nil, "ARTWORK", "GameFontHighlightLarge")
 		fs:SetPoint("TOPLEFT", 7, y - 6)
 		fs:SetText(text)
 		y = y - 36
 	end
 	local function Row(label, buttonText, desc, onClick)
-		local fs = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+		local fs = content:CreateFontString(nil, "ARTWORK", "GameFontNormal")
 		fs:SetPoint("TOPLEFT", 37, y)
 		fs:SetText(label)
-		local button = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+		local button = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
 		button:SetSize(200, 26)
-		button:SetPoint("TOPLEFT", panel, "TOPLEFT", 300, y + 6)
+		button:SetPoint("TOPLEFT", content, "TOPLEFT", 300, y + 6)
 		button:SetText(buttonText)
 		button:SetScript("OnClick", onClick)
 		if desc then
-			local d = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+			local d = content:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
 			d:SetPoint("TOPLEFT", fs, "BOTTOMLEFT", 0, -6)
 			d:SetPoint("RIGHT", button, "LEFT", -12, 0)
 			d:SetJustifyH("LEFT")
@@ -363,7 +372,10 @@ function O:CreateActionsPanel()
 		S.Print(L.HISTORY_CLEARED)
 	end)
 	Section(L.SECTION_DATA)
+	Row(S.Kit.L.PROFILES, S.Kit.L.MANAGE, S.Kit.L.MANAGE_TT, function() S.Kit.ShowManager() end)
+	Row(S.Kit.L.SETUP, L.OPEN_BTN, S.Kit.L.SETUP_TT, function() S.Kit.ShowWelcome() end)
 	Row(L.RESET_ALL, L.RESET_BTN, L.RESET_ALL_TT, function() StaticPopup_Show("SUNDRY_RESET_ALL") end)
+	content:SetHeight(-y + 20)
 	return panel
 end
 
