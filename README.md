@@ -23,7 +23,7 @@ everything that acts on its own (automation) starts off.
 ### Loot & merchants
 - **Fast loot**: takes all loot at once (with auto loot; the auto loot key still works).
 - Sell grey items at merchants (up to 12 per visit, with a summary and a list of items to keep).
-- Repair automatically, optionally from the guild bank first.
+- Repair automatically, optionally from the guild bank first, and a warning when durability gets low.
 - Alt + click on a merchant item buys a full stack, with a question above a price you choose.
 - Fills in DELETE when you destroy a good item.
 - Quality borders on the character window, bind on pickup confirmed without the popup when you are alone.
@@ -42,6 +42,11 @@ everything that acts on its own (automation) starts off.
 - **Reagent bag in the bag window**, as its own area below the combined bag, opening and closing with it.
 - **Bag bar** without its outer frame, in a direction you choose, fading until mouseover, and an arrow next to
   the backpack that **folds the bag slots and the key ring away**.
+- **Bank view** (button in the bag window or `/sundry bank`): the bank of every character as it was the last
+  time it was open, their bags, the warband bank (where there is one) and the gold of all characters, with a
+  **search over all characters**.
+- **Item count of all characters in the tooltip** (bags and bank), gold of all characters on the money in the bag
+  window, item level and a glow for new items on the bag slots, reagents into the bank when it opens (optional).
 
 ### Menu & action bars
 - **Micro menu without its outer frame**, fading until mouseover, single buttons hidden; the others **close
@@ -94,6 +99,8 @@ Type `/sundry` to open the settings.
 |---|---|
 | `/sundry` | Open the settings |
 | `/sundry help` | List all commands |
+| `/sundry bank` | Bank view: bank, bags and gold of all characters |
+| `/sundry search <text>` | Search the bags and banks of all characters |
 | `/sundry windows reset` | Forget all window positions |
 | `/sundry junk add \| remove <item>` | Items that are never sold |
 | `/sundry mute \| unmute <sound ID>` | Muted sounds |

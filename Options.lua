@@ -67,6 +67,10 @@ local function DependsOn(child, parent, predicate)
 end
 
 local function Percent(value) return L.PERCENT:format(math.floor(value * 100 + 0.5)) end
+local function PercentOff(value)
+	if value <= 0 then return L.OFF end
+	return L.PERCENT:format(math.floor(value + 0.5))
+end
 local function Gold(value) return value == 0 and L.ALWAYS_ASK_OFF or L.GOLD:format(value) end
 local function Factor(value) return ("%.1f"):format(value) end
 
@@ -140,6 +144,7 @@ function O:BuildLoot(category, layout)
 	local repair = Dep(self:Checkbox(category, "loot", "repair", L.REPAIR, L.REPAIR_TT))
 	Dep(self:Checkbox(category, "loot", "repairGuild", L.REPAIR_GUILD, L.REPAIR_GUILD_TT), repair,
 		function() return S.db.loot.repair end)
+	Dep(self:Slider(category, "loot", "durabilityWarn", L.DURABILITY_WARN, L.DURABILITY_WARN_TT, 0, 75, 5, PercentOff))
 	local stack = Dep(self:Checkbox(category, "loot", "stackBuy", L.STACK_BUY, L.STACK_BUY_TT))
 	Dep(self:Slider(category, "loot", "stackConfirm", L.STACK_CONFIRM, L.STACK_CONFIRM_TT, 0, 100, 5, Gold), stack,
 		function() return S.db.loot.stackBuy end)
@@ -164,6 +169,14 @@ function O:BuildBags(category, layout)
 	Header(layout, L.SECTION_BAGWINDOW)
 	Dep(self:Checkbox(category, "bags", "fillTop", L.BAG_FILL_TOP, L.BAG_FILL_TOP_TT))
 	Dep(self:Checkbox(category, "bags", "reagentDock", L.REAGENT_DOCK, L.REAGENT_DOCK_TT))
+	Dep(self:Checkbox(category, "bags", "itemLevel", L.ITEM_LEVEL, L.ITEM_LEVEL_TT))
+	Dep(self:Checkbox(category, "bags", "newGlow", L.NEW_GLOW, L.NEW_GLOW_TT))
+
+	Header(layout, L.SECTION_BANK)
+	Dep(self:Checkbox(category, "bags", "bankButton", L.BANK_BUTTON, L.BANK_BUTTON_OPT_TT))
+	Dep(self:Checkbox(category, "bags", "tooltipCount", L.TOOLTIP_COUNT, L.TOOLTIP_COUNT_TT))
+	Dep(self:Checkbox(category, "bags", "goldTooltip", L.GOLD_TOOLTIP, L.GOLD_TOOLTIP_TT))
+	Dep(self:Checkbox(category, "bags", "reagentDeposit", L.REAGENT_DEPOSIT, L.REAGENT_DEPOSIT_TT))
 
 	Header(layout, L.SECTION_BAGS)
 	Dep(self:Checkbox(category, "bags", "bagCollapse", L.BAG_COLLAPSE, L.BAG_COLLAPSE_TT))
@@ -333,6 +346,8 @@ function O:CreateActionsPanel()
 		return button
 	end
 
+	Section(L.PAGE_BAGS)
+	Row(L.BANK_VIEW, L.OPEN_BTN, L.BANK_VIEW_TT, function() S.modules.inventory:Toggle() end)
 	Section(L.PAGE_WINDOWS)
 	Row(L.WINDOW_POSITIONS, L.RESET_BTN, L.WINDOW_POSITIONS_TT, function() S.modules.windows:ResetAll() end)
 	Section(L.SECTION_TRAVEL)

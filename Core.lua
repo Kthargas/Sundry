@@ -19,7 +19,7 @@ local defaults = {
 	loot = {
 		fastLoot = true, bindConfirm = false,
 		sellJunk = true, junkSummary = true, junkKeep = {},
-		repair = true, repairGuild = false,
+		repair = true, repairGuild = false, durabilityWarn = 25,
 		deleteText = true,
 		stackBuy = true, stackConfirm = 10,
 		qualityBorders = true,
@@ -28,7 +28,8 @@ local defaults = {
 		move = true, modifier = "NONE", remember = "ACCOUNT", scale = true, clamp = true,
 	},
 	bags = {
-		fillTop = true, reagentDock = true,
+		fillTop = true, reagentDock = true, itemLevel = true, newGlow = true,
+		bankButton = true, tooltipCount = true, goldTooltip = true, reagentDeposit = false,
 		bagFrame = true, bagFade = false, bagAlpha = 0, bagCollapse = true,
 		bagDirection = "BLIZZARD",
 	},
@@ -390,6 +391,8 @@ end
 ------------------------------------------------------------------------
 local COMMANDS = {
 	{ "", L.CMD_OPTIONS },
+	{ "bank", L.CMD_BANK },
+	{ "search <text>", L.CMD_SEARCH },
 	{ "windows reset", L.CMD_WINDOWS_RESET },
 	{ "junk add | remove <item>", L.CMD_JUNK },
 	{ "mute | unmute <sound id>", L.CMD_MUTE },
@@ -415,6 +418,10 @@ SlashCmdList.SUNDRY = function(msg)
 	cmd = (cmd or ""):lower()
 	if cmd == "" or cmd == "options" or cmd == "config" then
 		S.OpenOptions()
+	elseif cmd == "bank" or cmd == "gold" then
+		S.modules.inventory:Toggle()
+	elseif cmd == "search" then
+		S.modules.inventory:Toggle(rest ~= "" and rest or nil)
 	elseif cmd == "windows" and rest:lower() == "reset" then
 		S.modules.windows:ResetAll()
 	elseif cmd == "junk" then
