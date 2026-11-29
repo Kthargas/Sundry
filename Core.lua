@@ -6,7 +6,7 @@ _G.Sundry = S
 -- has its own switch and only touches Blizzard's UI through post-hooks (hooksecurefunc / HookScript),
 -- so nothing of Blizzard's own code is replaced.
 
-S.version = C_AddOns and C_AddOns.GetAddOnMetadata(ADDON, "Version") or "1.0.0"
+S.version = C_AddOns and C_AddOns.GetAddOnMetadata(ADDON, "Version") or "1.1.0"
 S.modules = {}
 S.order = {}
 S.ICON = "Interface\\AddOns\\Sundry\\Textures\\Icon"
