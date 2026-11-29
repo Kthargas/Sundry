@@ -615,7 +615,8 @@ function Kit.CreateManager()
 
 	local view = CreateScrollBoxListLinearView()
 	view:SetElementExtent(36)
-	view:SetElementInitializer("Button", function(row, name)
+	view:SetElementInitializer("Button", function(row, entry)
+		local name = entry.name
 		if not row.text then
 			row:SetHeight(36)
 			local hl = row:CreateTexture(nil, "HIGHLIGHT")
@@ -686,7 +687,9 @@ function Kit.UpdateManager()
 	local f = Kit.manager
 	if not f then return end
 	if not f.selected or not Kit.cfg.root.profiles[f.selected] then f.selected = Kit.Active() end
-	f.scrollBox:SetDataProvider(CreateDataProvider(Kit.List()), ScrollBoxConstants and ScrollBoxConstants.RetainScrollPosition)
+	local list = {}
+	for _, name in ipairs(Kit.List()) do list[#list + 1] = { name = name } end
+	f.scrollBox:SetDataProvider(CreateDataProvider(list), ScrollBoxConstants and ScrollBoxConstants.RetainScrollPosition)
 	f.use:SetEnabled(f.selected ~= Kit.Active())
 	f.delete:SetEnabled(f.selected ~= Kit.Active() and f.selected ~= Kit.cfg.shared)
 end
