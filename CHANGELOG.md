@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 - 2026-11-29
 
 - **Bank view** (button in the bag window, `/sundry bank`): the bank of every character as it was the last time it was open, slot by slot like Blizzard's bank window (built from its own templates: frame, item slots, search box, tabs, money), the bags of every character, the warband bank only where the client has one, and the gold of all characters. "Forget" removes a character that no longer exists.
 - **Search** in the bank view (`/sundry search <text>`): dims what does not match, like Blizzard's search, and names the other characters that have it.
