@@ -428,7 +428,12 @@ end
 function Kit.Window(suffix, title, w, h)
 	local name = ADDON .. suffix
 	local f = CreateFrame("Frame", name, UIParent, "ButtonFrameTemplate")
-	if ButtonFrameTemplate_HideAttic then ButtonFrameTemplate_HideAttic(f) end
+	-- the content starts below the round logo in the top left corner, so the logo never covers text
+	if f.Inset then
+		f.Inset:ClearAllPoints()
+		f.Inset:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -60)
+		f.Inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 26)
+	end
 	SetPortrait(f, Kit.cfg.icon)
 	SetTitle(f, title)
 	f:SetSize(w, h)
@@ -531,7 +536,7 @@ end
 ------------------------------------------------------------------------
 local function TextWindow()
 	if Kit.textWindow then return Kit.textWindow end
-	local f = Kit.Window("KitText", KL.EXPORT, 520, 340)
+	local f = Kit.Window("KitText", KL.EXPORT, 520, 380)
 	local hint = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	hint:SetPoint("TOPLEFT", f.Inset, "TOPLEFT", 8, -8)
 	hint:SetPoint("TOPRIGHT", f.Inset, "TOPRIGHT", -8, -8)
@@ -604,7 +609,7 @@ function Kit.ShowManager()
 end
 
 function Kit.CreateManager()
-	local f = Kit.Window("KitProfiles", Kit.cfg.title .. ": " .. KL.PROFILES, 360, 440)
+	local f = Kit.Window("KitProfiles", Kit.cfg.title .. ": " .. KL.PROFILES, 360, 480)
 
 	local scrollBox = CreateFrame("Frame", nil, f, "WowScrollBoxList")
 	scrollBox:SetPoint("TOPLEFT", f.Inset, "TOPLEFT", 4, -4)
@@ -829,8 +834,8 @@ function Kit.UpdateWelcome()
 		end
 	end
 	-- the window grows with the page (long lists, long texts)
-	local need = 120 + (f.text:GetStringHeight() or 0) + #items * (h + 2)
-	f:SetHeight(math.max(420, need))
+	local need = 156 + (f.text:GetStringHeight() or 0) + #items * (h + 2)
+	f:SetHeight(math.max(456, need))
 	f.step:SetText(KL.STEP:format(f.page, #f.pages))
 	f.back:SetEnabled(f.page > 1)
 	f.next:SetText(f.page < #f.pages and KL.NEXT or KL.DONE)
@@ -854,7 +859,7 @@ function Kit.ShowNews()
 	local lines = Kit.cfg.news
 	if not lines or #lines == 0 then return end
 	if not Kit.news then
-		local f = Kit.Window("KitNews", "", 440, 330)
+		local f = Kit.Window("KitNews", "", 440, 360)
 		f.text = f.Inset:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 		f.text:SetPoint("TOPLEFT", 14, -14)
 		f.text:SetPoint("RIGHT", f.Inset, "RIGHT", -14, 0)
@@ -879,7 +884,7 @@ function Kit.ShowNews()
 	local text = {}
 	for _, line in ipairs(lines) do text[#text + 1] = "|cffffd100•|r " .. line end
 	f.text:SetText(table.concat(text, "\n"))
-	f:SetHeight(math.max(200, f.text:GetStringHeight() + 110))
+	f:SetHeight(math.max(220, f.text:GetStringHeight() + 130))
 	f.check:SetChecked(Kit.store.news ~= false)
 	f:Show()
 end
