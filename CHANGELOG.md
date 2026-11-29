@@ -7,6 +7,8 @@
 - **Named profiles**: choose the profile in the options, switching works at once without a reload. Create, copy, delete, export and import profiles as text (Actions > Profiles, `/sundry profiles`). "Own settings for this character" becomes a profile named after the character.
 - **Other addons**: when an addon is loaded that does the same job (Bagnon, Baganator, AdiBags, ArkInventory, BetterBags, Bartender4, Dominos, ElvUI, BlizzMove, MoveAny, TipTac, Prat, Chattynator and others), Sundry turns its matching settings off once and says so in chat. Turned back on, they stay on.
 - **Item counts in the tooltip** include the mailbox (as it was when last open) and equipped items. Both can be switched off.
+- **System windows can be moved**: game menu (Esc), settings, chat settings, colour picker and the old option windows.
+- "Sell grey items" is now called "Sell grey items automatically": Sundry sells them by itself when a merchant opens, no click needed.
 - The Actions page scrolls.
 - The minimap button and the profile and welcome windows come from Kit, the groundwork Sundry shares with Fray and Mundi.
 

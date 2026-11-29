@@ -45,8 +45,8 @@ L.BIND_CONFIRM = "Confirm bind on pickup when alone"
 L.BIND_CONFIRM_TT = "Loots items that bind on pickup without the question, but only when you are not in a group."
 L.QUALITY_BORDERS = "Quality borders on the character window"
 L.QUALITY_BORDERS_TT = "Colours the border of every equipped item by its rarity."
-L.SELL_JUNK = "Sell grey items"
-L.SELL_JUNK_TT = "Sells grey items with a vendor price when you open a merchant, up to 12 per visit (the buyback list holds 12). Keep an item: /sundry junk add <item>."
+L.SELL_JUNK = "Sell grey items automatically"
+L.SELL_JUNK_TT = "Sells grey items with a vendor price by itself as soon as you open a merchant, no click needed, up to 12 per visit (the buyback list holds 12). Keep an item: /sundry junk add <item>."
 L.JUNK_SUMMARY = "Report the sale in the chat"
 L.REPAIR = "Repair automatically"
 L.REPAIR_TT = "Repairs all items at merchants who can repair."
@@ -331,6 +331,7 @@ L.NEWS = {
 	"A welcome window on the first start; /sundry setup opens it again.",
 	"Item counts in the tooltip include the mailbox and equipped items (each can be switched off).",
 	"When another addon does the same job (Bagnon, Bartender, ElvUI, Prat and others), Sundry turns its matching part off once and says so in chat.",
+	"System windows like the game menu (Esc) and the settings can be moved.",
 	"The Actions page scrolls.",
 }
 L.CMD_RL = "reload the UI"
@@ -420,8 +421,8 @@ if GetLocale() == "deDE" then
 	L.BIND_CONFIRM_TT = "Plündert Gegenstände, die beim Aufheben gebunden werden, ohne Rückfrage, aber nur, wenn du in keiner Gruppe bist."
 	L.QUALITY_BORDERS = "Qualitätsrahmen im Charakterfenster"
 	L.QUALITY_BORDERS_TT = "Färbt den Rahmen jedes angelegten Gegenstands nach seiner Seltenheit."
-	L.SELL_JUNK = "Graue Gegenstände verkaufen"
-	L.SELL_JUNK_TT = "Verkauft beim Händler graue Gegenstände mit Verkaufswert, höchstens 12 pro Besuch (die Rückkaufliste fasst 12). Gegenstand behalten: /sundry junk add <Gegenstand>."
+	L.SELL_JUNK = "Graue Gegenstände automatisch verkaufen"
+	L.SELL_JUNK_TT = "Verkauft graue Gegenstände mit Verkaufswert von selbst, sobald du einen Händler öffnest, ohne Klick, höchstens 12 pro Besuch (die Rückkaufliste fasst 12). Gegenstand behalten: /sundry junk add <Gegenstand>."
 	L.JUNK_SUMMARY = "Verkauf im Chat melden"
 	L.REPAIR = "Automatisch reparieren"
 	L.REPAIR_TT = "Repariert alles bei Händlern, die reparieren können."
@@ -695,6 +696,7 @@ if GetLocale() == "deDE" then
 		"Ein Willkommensfenster beim ersten Start; /sundry setup öffnet es erneut.",
 		"Die Anzahl im Tooltip zählt jetzt auch Briefkasten und angelegte Gegenstände (beides abschaltbar).",
 		"Wenn ein anderes Addon dasselbe macht (Bagnon, Bartender, ElvUI, Prat und andere), schaltet Sundry seinen passenden Teil einmal aus und sagt es im Chat.",
+		"Systemfenster wie das Spielmenü (Esc) und die Einstellungen lassen sich verschieben.",
 		"Die Aktionen-Seite lässt sich scrollen.",
 	}
 	L.CMD_RL = "Oberfläche neu laden"

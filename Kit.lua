@@ -700,9 +700,54 @@ function Kit.UpdateManager()
 end
 
 ------------------------------------------------------------------------
--- Welcome window. A page: { title, text, items = { { label, desc, icon, get(), click() } }, compact }
--- get() tells whether an item is chosen (a check mark), click() changes the setting.
+-- Welcome window. A page: { title, text, items, compact, preview(on) }
+-- An item: { label, desc, icon, get(), click() }: get() tells whether it is chosen (a check mark), click()
+-- changes the setting. Or a choice from a list: { label, icon, values = { { key, label }, ... }, value(),
+-- set(key) } shows a dropdown instead of the check box.
+-- preview(true) runs when the page opens and preview(false) when it is left, so the addon can show
+-- what the page changes (test enemies, the header ...) while it is open.
 ------------------------------------------------------------------------
+-- Dropdown of a list item (Blizzard's menu dropdown; a button that steps through the list on old clients)
+local function ItemDropdown(row)
+	if row.dropdown then return row.dropdown end
+	local ok, dd = pcall(CreateFrame, "DropdownButton", nil, row, "WowStyle1DropdownTemplate")
+	if ok and dd and dd.SetupMenu then
+		dd:SetWidth(170)
+		dd:SetupMenu(function(_, root)
+			local item = row.item
+			if not (item and item.values) then return end
+			for _, v in ipairs(item.values) do
+				root:CreateRadio(v[2], function() return item.value() == v[1] end, function()
+					local okSet, err = pcall(item.set, v[1])
+					if not okSet then geterrorhandler()(err) end
+					C_Timer.After(0, Kit.UpdateWelcome)
+				end, v[1])
+			end
+		end)
+		dd.Refresh = function(self) if self.GenerateMenu then self:GenerateMenu() end end
+	else
+		dd = Kit.Button(row, "", 170)
+		dd:SetScript("OnClick", function()
+			local item = row.item
+			local current, nextKey = item.value(), item.values[1][1]
+			for i, v in ipairs(item.values) do
+				if v[1] == current then nextKey = (item.values[i + 1] or item.values[1])[1] end
+			end
+			item.set(nextKey)
+			Kit.UpdateWelcome()
+		end)
+		dd.Refresh = function(self)
+			local item = row.item
+			for _, v in ipairs(item.values) do
+				if v[1] == item.value() then self:SetText(v[2]) end
+			end
+		end
+	end
+	dd:SetPoint("RIGHT", -6, 0)
+	row.dropdown = dd
+	return dd
+end
+
 local function CreateItemRow(parent)
 	local row = CreateFrame("Button", nil, parent)
 	local hl = row:CreateTexture(nil, "HIGHLIGHT")
@@ -729,6 +774,7 @@ local function CreateItemRow(parent)
 	row.desc:SetJustifyH("LEFT")
 	row.desc:SetPoint("RIGHT", row.box, "LEFT", -8, 0)
 	row:SetScript("OnClick", function(self)
+		if self.item and self.item.values then return end
 		if self.item and self.item.click then
 			local ok, err = pcall(self.item.click)
 			if not ok then geterrorhandler()(err) end
@@ -741,6 +787,11 @@ end
 
 function Kit.CreateWelcome()
 	local f = Kit.Window("KitWelcome", KL.WELCOME_TITLE:format(Kit.cfg.title), 500, 420)
+	-- an addon can put the window aside so its preview stays visible
+	if Kit.cfg.welcomePoint then
+		f:ClearAllPoints()
+		f:SetPoint(unpack(Kit.cfg.welcomePoint))
+	end
 	local area = f.Inset
 	f.title = area:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 	f.title:SetPoint("TOPLEFT", 14, -14)
@@ -758,8 +809,7 @@ function Kit.CreateWelcome()
 	f.next:SetPoint("BOTTOMRIGHT", -6, 4)
 	f.next:SetScript("OnClick", function()
 		if f.page < #f.pages then
-			f.page = f.page + 1
-			Kit.UpdateWelcome()
+			Kit.SetPage(f.page + 1)
 		else
 			f:Hide()
 		end
@@ -767,12 +817,37 @@ function Kit.CreateWelcome()
 	f.back = Kit.Button(f, KL.BACK, 110)
 	f.back:SetPoint("RIGHT", f.next, "LEFT", -4, 0)
 	f.back:SetScript("OnClick", function()
-		f.page = math.max(1, f.page - 1)
-		Kit.UpdateWelcome()
+		Kit.SetPage(math.max(1, f.page - 1))
 	end)
 	if ButtonFrameTemplate_ShowButtonBar then ButtonFrameTemplate_ShowButtonBar(f) end
-	f:HookScript("OnHide", function() Kit.store.welcomed = true end)
+	f:HookScript("OnHide", function()
+		Kit.store.welcomed = true
+		Kit.Preview(nil)
+	end)
 	Kit.welcome = f
+end
+
+-- Ends the preview of the page that was open and starts the one of the new page.
+function Kit.Preview(page)
+	local f = Kit.welcome
+	local old = f and f.previewing
+	if old == page then return end
+	f.previewing = page
+	if old and old.preview then
+		local ok, err = pcall(old.preview, false)
+		if not ok then geterrorhandler()(err) end
+	end
+	if page and page.preview then
+		local ok, err = pcall(page.preview, true)
+		if not ok then geterrorhandler()(err) end
+	end
+end
+
+function Kit.SetPage(n)
+	local f = Kit.welcome
+	f.page = n
+	Kit.Preview(f.pages[n])
+	Kit.UpdateWelcome()
 end
 
 function Kit.UpdateWelcome()
@@ -805,14 +880,22 @@ function Kit.UpdateWelcome()
 			row.icon:SetSize(iconSize, iconSize)
 			if item.atlas then row.icon:SetAtlas(item.atlas) else row.icon:SetTexture(item.icon or Kit.cfg.icon) end
 			if not item.atlas then row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93) end
+			local right = row.box
+			if item.values then
+				right = ItemDropdown(row)
+				right:Show()
+				right:Refresh()
+			elseif row.dropdown then
+				row.dropdown:Hide()
+			end
 			row.label:ClearAllPoints()
 			row.label:SetPoint("LEFT", row.icon, "RIGHT", 10, 0)
-			row.label:SetPoint("RIGHT", row.box, "LEFT", -8, 0)
+			row.label:SetPoint("RIGHT", right, "LEFT", -8, 0)
 			if item.desc and not page.compact then
 				row.label:SetPoint("TOP", row, "TOP", 0, -7)
 				row.desc:ClearAllPoints()
 				row.desc:SetPoint("TOPLEFT", row.label, "BOTTOMLEFT", 0, -3)
-				row.desc:SetPoint("RIGHT", row.box, "LEFT", -8, 0)
+				row.desc:SetPoint("RIGHT", right, "LEFT", -8, 0)
 				row.desc:SetText(item.desc)
 				row.desc:Show()
 			else
@@ -826,7 +909,7 @@ function Kit.UpdateWelcome()
 			end
 			row.check:SetShown(on)
 			row.sel:SetShown(on)
-			row.box:SetShown(item.get ~= nil)
+			row.box:SetShown(item.get ~= nil and not item.values)
 			row:Show()
 			prev = row
 		elseif row then
@@ -847,9 +930,8 @@ function Kit.ShowWelcome()
 	if not pages or #pages == 0 then return end
 	if not Kit.welcome then Kit.CreateWelcome() end
 	Kit.welcome.pages = pages
-	Kit.welcome.page = 1
 	Kit.welcome:Show()
-	Kit.UpdateWelcome()
+	Kit.SetPage(1)
 end
 
 ------------------------------------------------------------------------
