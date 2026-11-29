@@ -53,26 +53,34 @@ end
 -- Sell junk: grey items with a vendor price, up to 12 per visit (the buyback list holds 12).
 ------------------------------------------------------------------------
 local selling
+-- Set by the merchant events themselves: Blizzard's MerchantFrame may not be shown yet when our
+-- MERCHANT_SHOW handler runs (or another addon replaces it), so its visibility is no reliable signal.
+local merchantOpen = false
 
 local function ItemID(info)
 	if info.itemID then return info.itemID end
 	return info.hyperlink and tonumber(info.hyperlink:match("item:(%d+)"))
 end
 
+-- A grey item with a vendor price that is not on the keep list (nil for anything else)
+local function JunkAt(bag, slot)
+	local info = SlotInfo(bag, slot)
+	if not info or info.quality ~= 0 or info.hasNoValue then return nil end
+	local id = ItemID(info)
+	if not id or S.db.loot.junkKeep[id] then return nil end
+	return info, id
+end
+
 local function JunkList()
 	local list = {}
-	local keep = S.db.loot.junkKeep
 	for bag = BACKPACK, LAST_BAG do
 		for slot = 1, NumSlots(bag) do
-			local info = SlotInfo(bag, slot)
-			if info and info.quality == 0 and not info.hasNoValue and not info.isLocked then
-				local id = ItemID(info)
-				if id and not keep[id] then
-					local price = select(11, GetItemInfo(id)) or 0
-					if price > 0 then
-						list[#list + 1] = { bag = bag, slot = slot, value = price * (info.stackCount or 1) }
-					end
-				end
+			local info, id = JunkAt(bag, slot)
+			if info and not info.isLocked then
+				-- hasNoValue already says the merchant pays for it; the price is only for the chat line and
+				-- may still be unknown when the item is not in the cache yet.
+				local price = select(11, GetItemInfo(info.hyperlink or id)) or 0
+				list[#list + 1] = { bag = bag, slot = slot, id = id, value = price * (info.stackCount or 1) }
 			end
 		end
 	end
@@ -80,25 +88,29 @@ local function JunkList()
 end
 
 local function SellJunk()
-	if not S:Get("loot", "sellJunk") or selling then return end
+	if not S:Get("loot", "sellJunk") or selling or not merchantOpen then return end
 	local list = JunkList()
 	if #list == 0 then return end
 	selling = { total = 0, count = 0 }
 	local i = 0
 	local function Step()
-		if not selling or not (MerchantFrame and MerchantFrame:IsShown()) then selling = nil return end
+		if not selling or not merchantOpen then selling = nil return end
 		i = i + 1
 		local item = list[i]
-		if not item or i > 12 then
+		if not item or selling.count >= 12 then
 			if S.db.loot.junkSummary and selling.count > 0 then
 				S.Print(L.JUNK_SOLD:format(selling.count, Money(selling.total)))
 			end
 			selling = nil
 			return
 		end
-		UseItem(item.bag, item.slot)
-		selling.total = selling.total + item.value
-		selling.count = selling.count + 1
+		-- only sell what is still in that slot: the bags may have changed since the list was made
+		local info, id = JunkAt(item.bag, item.slot)
+		if info and id == item.id and not info.isLocked then
+			UseItem(item.bag, item.slot)
+			selling.total = selling.total + item.value
+			selling.count = selling.count + 1
+		end
 		C_Timer.After(0.15, Step)
 	end
 	Step()
@@ -257,7 +269,7 @@ local function Restock()
 	restocking = { bought = {}, spent = 0 }
 	local j = 0
 	local function Step()
-		if not restocking or not (MerchantFrame and MerchantFrame:IsShown()) then restocking = nil return end
+		if not restocking or not merchantOpen then restocking = nil return end
 		local job = jobs[j]
 		if not job or job.need <= 0 then
 			j = j + 1
@@ -363,11 +375,14 @@ function M:Init()
 	S:On("LOOT_OPENED", FastLoot)
 	S:On("LOOT_BIND_CONFIRM", BindConfirm)
 	S:On("MERCHANT_SHOW", function()
-		Repair()
-		SellJunk()
+		merchantOpen = true
+		-- each on its own, so an error in one never stops the others
+		local ok, err = pcall(Repair)
+		if not ok then geterrorhandler()(err) end
+		C_Timer.After(0.2, SellJunk)
 		C_Timer.After(0.5, Restock)
 	end)
-	S:On("MERCHANT_CLOSED", function() selling, restocking = nil, nil end)
+	S:On("MERCHANT_CLOSED", function() merchantOpen, selling, restocking = false, nil, nil end)
 	S.Hook("MerchantItemButton_OnModifiedClick", RestockClick)
 	HookDelete()
 	S.Hook("MerchantItemButton_OnModifiedClick", BuyStack)

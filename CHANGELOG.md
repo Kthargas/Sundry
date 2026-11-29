@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.1 - 2026-11-29
+
+- **Fix: grey items are sold automatically again.** The sale checked whether Blizzard's merchant window was already shown at the very moment the merchant opened; when it was not shown yet, nothing was sold. Sundry now follows the merchant events itself and starts a moment later.
+- Grey items whose price was not in the item cache yet were skipped; they are sold too now.
+- Before each sale Sundry checks that the slot still holds the same grey item, so moving items around while selling can never sell something else.
+- An error while repairing no longer stops the sale and the restock.
+
 ## 1.2.0 - 2026-11-29
 
 - **Welcome window** on the first start: which areas Sundry takes care of, the most popular features, bank view and minimap button, in three steps. `/sundry setup` opens it again.

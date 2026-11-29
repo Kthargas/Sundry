@@ -327,6 +327,7 @@ L.WELCOME_MINIMAP_TT = "Click: options. Mundi can collect it into its button win
 L.WELCOME_OPTIONS = "Open the options"
 L.WELCOME_OPTIONS_TT = "All features, one page per area."
 L.NEWS = {
+	"Fix: grey items are sold automatically again when a merchant opens.",
 	"Named profiles: switch at once without a reload, copy, delete, export and import them (Actions > Profiles).",
 	"A welcome window on the first start; /sundry setup opens it again.",
 	"Item counts in the tooltip include the mailbox and equipped items (each can be switched off).",
@@ -714,6 +715,7 @@ if GetLocale() == "deDE" then
 	L.WELCOME_OPTIONS = "Optionen öffnen"
 	L.WELCOME_OPTIONS_TT = "Alle Funktionen, eine Seite pro Bereich."
 	L.NEWS = {
+		"Behoben: graue Gegenstände werden beim Händler wieder automatisch verkauft.",
 		"Profile mit Namen: sofort wechseln ohne Neuladen, kopieren, löschen, exportieren und importieren (Aktionen > Profile).",
 		"Ein Willkommensfenster beim ersten Start; /sundry setup öffnet es erneut.",
 		"Die Anzahl im Tooltip zählt jetzt auch Briefkasten und angelegte Gegenstände (beides abschaltbar).",
