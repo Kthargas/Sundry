@@ -17,6 +17,7 @@ Core.lua
 Loot.lua
 Windows.lua
 Bags.lua
+Inventory.lua
 Bars.lua
 Tooltip.lua
 Chat.lua

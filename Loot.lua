@@ -148,6 +148,29 @@ local function Repair()
 end
 
 ------------------------------------------------------------------------
+-- Durability: a warning when the most worn item falls below the chosen percentage (once, until repaired)
+------------------------------------------------------------------------
+local durabilityWarned
+local function CheckDurability()
+	local limit = S:Get("loot", "durabilityWarn")
+	if not limit or limit <= 0 or not GetInventoryItemDurability then durabilityWarned = nil return end
+	local lowest
+	for slot = 1, 19 do
+		local current, maximum = GetInventoryItemDurability(slot)
+		if current and maximum and S.Readable(current, maximum) and maximum > 0 then
+			local percent = current / maximum * 100
+			if not lowest or percent < lowest then lowest = percent end
+		end
+	end
+	if not lowest or lowest >= limit then durabilityWarned = nil return end
+	if durabilityWarned then return end
+	durabilityWarned = true
+	local text = L.DURABILITY_LOW:format(math.floor(lowest))
+	S.Print(text)
+	if UIErrorsFrame then UIErrorsFrame:AddMessage(text, 1, 0.5, 0.1) end
+end
+
+------------------------------------------------------------------------
 -- DELETE: fill in the confirmation word when destroying a good item
 ------------------------------------------------------------------------
 local function FillDelete(popup)
@@ -232,4 +255,6 @@ function M:Init()
 	HookDelete()
 	S.Hook("MerchantItemButton_OnModifiedClick", BuyStack)
 	S.Hook("PaperDollItemSlotButton_Update", SlotQuality)
+	S:On("UPDATE_INVENTORY_DURABILITY", CheckDurability)
+	S:On("PLAYER_ENTERING_WORLD", function() C_Timer.After(3, CheckDurability) end)
 end

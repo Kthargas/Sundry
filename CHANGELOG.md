@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Bank view** (button in the bag window, `/sundry bank`): the bank of every character as it was the last time it was open, the bags of every character, the warband bank where the client has one, and the gold of all characters. "Forget" removes a character that no longer exists.
+- **Search over all characters** in the bank view (`/sundry search <text>`): which character has an item in the bags or in the bank.
+- **Item count in the tooltip**: how many of an item each character has in the bags and in the bank, and the total.
+- **Gold of all characters** in the tooltip of the money in the bag window.
+- **Bag window**: item level on weapons and armour, in the colour of their rarity, and a gold glow on new items until the mouse was over them.
+- **Reagents into the bank** when it opens (off by default, Shift skips it).
+- **Durability warning** when an equipped item falls below a percentage you choose (25 % by default), once until you repair.
 - **Windows**: the windowed world map can be moved by its title bar and keeps its position like the other windows (Shift + Ctrl + right click on the title bar resets it). The full screen map stays where Blizzard puts it.
 - **Bags**: the bag window keeps Sundry's layout in combat too (slots filled from the top left, reagent bag docked). Before, every bag opened in combat showed Blizzard's layout until combat ended.
 

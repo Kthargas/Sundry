@@ -1,0 +1,964 @@
+local ADDON, S = ...
+local L = S.L
+local M = {}
+S:RegisterModule("inventory", M)
+
+-- Bags and bank of every character: Sundry keeps what each character carries and the last state of its
+-- bank (read while the bank is open), so the bank can be looked at anywhere and for any character. Built
+-- on that: the item count in the tooltip, the gold of all characters, a search over all characters and
+-- the item level and a glow for new items on the bag slots. The settings are on the Bags page.
+--
+-- Saved in SundryDB.inventory (for all characters, not in the settings profiles):
+--   chars[Name-Realm] = { name, realm, class, money, bags = { item, ... }, bank = { item, ... },
+--                         bagsTime, bankTime }    item = { link, count, group }
+--   warband = { items = { item, ... }, money, time }   (only where the client has a warband bank)
+
+local C = C_Container
+local GetItemInfo = C_Item and C_Item.GetItemInfo or GetItemInfo
+local GetItemInfoInstant = C_Item and C_Item.GetItemInfoInstant or GetItemInfoInstant
+local BagIndex = Enum and Enum.BagIndex or {}
+
+local function NumSlots(bag)
+	local fn = C and C.GetContainerNumSlots or GetContainerNumSlots
+	if not fn then return 0 end
+	local ok, n = pcall(fn, bag)
+	if not ok or type(n) ~= "number" or S.IsSecret(n) then return 0 end
+	return n
+end
+
+local function SlotItem(bag, slot)
+	local link, count
+	if C and C.GetContainerItemInfo then
+		local info = C.GetContainerItemInfo(bag, slot)
+		if not info then return nil end
+		link, count = info.hyperlink, info.stackCount
+	elseif GetContainerItemInfo then
+		local _
+		_, count, _, _, _, _, link = GetContainerItemInfo(bag, slot)
+	end
+	if not link or not S.Readable(link, count) then return nil end
+	return link, count or 1
+end
+
+local function UseItem(bag, slot)
+	if C and C.UseContainerItem then C.UseContainerItem(bag, slot) else UseContainerItem(bag, slot) end
+end
+
+local function ItemID(link)
+	return link and tonumber(link:match("item:(%-?%d+)"))
+end
+
+local function ItemName(link)
+	return link and link:match("|h%[(.-)%]|h")
+end
+
+local function Money(copper)
+	copper = copper or 0
+	if GetMoneyString then return GetMoneyString(copper, true) end
+	return tostring(copper)
+end
+
+------------------------------------------------------------------------
+-- Which containers are bags and which are the bank (names that this client does not know are skipped)
+------------------------------------------------------------------------
+local function BagIDs()
+	local list, seen = {}, {}
+	local function Add(id)
+		if id and not seen[id] then seen[id] = true list[#list + 1] = { id = id } end
+	end
+	for i = 0, NUM_BAG_SLOTS or 4 do Add(i) end
+	Add(BagIndex.ReagentBag)
+	Add(BagIndex.Keyring or KEYRING_CONTAINER)
+	return list
+end
+
+local function BankIDs()
+	local list, seen = {}, {}
+	local function Add(id, group)
+		if id and not seen[id] then seen[id] = true list[#list + 1] = { id = id, group = group } end
+	end
+	if BagIndex.CharacterBankTab_1 then
+		for i = 1, 12 do Add(BagIndex["CharacterBankTab_" .. i], "bank") end
+	else
+		Add(BagIndex.Bank or BANK_CONTAINER or -1, "bank")
+		if BagIndex.BankBag_1 then
+			for i = 1, 12 do Add(BagIndex["BankBag_" .. i], "bank") end
+		else
+			local first = math.max(NUM_BAG_SLOTS or 4, NUM_TOTAL_EQUIPPED_BAG_SLOTS or 0, BagIndex.ReagentBag or 0) + 1
+			for i = 0, (NUM_BANKBAGSLOTS or 7) - 1 do Add(first + i, "bank") end
+		end
+	end
+	Add(BagIndex.Reagentbank or REAGENTBANK_CONTAINER, "reagent")
+	return list
+end
+
+local function AccountIDs()
+	local list = {}
+	for i = 1, 12 do
+		local id = BagIndex["AccountBankTab_" .. i]
+		if id then list[#list + 1] = { id = id, group = "warband" } end
+	end
+	return list
+end
+
+local function Read(ids)
+	local items, slots = {}, 0
+	for _, entry in ipairs(ids) do
+		local n = NumSlots(entry.id)
+		slots = slots + n
+		for slot = 1, n do
+			local link, count = SlotItem(entry.id, slot)
+			if link then items[#items + 1] = { link, count, entry.group } end
+		end
+	end
+	return items, slots
+end
+
+------------------------------------------------------------------------
+-- Saved data
+------------------------------------------------------------------------
+local inv, me
+local bankOpen
+local index          -- [itemID] = { [charKey] = { bags = n, bank = n } }, built when needed
+local warbandIndex   -- [itemID] = n
+local known = {}     -- links seen in this session (new items without C_NewItems)
+local knownReady
+
+local function Changed()
+	index, warbandIndex = nil, nil
+	if M.view and M.view:IsShown() then M:Refresh() end
+end
+
+local function ScanBags()
+	if not me then return end
+	me.bags = Read(BagIDs())
+	me.bagsTime = time()
+	if not knownReady then
+		for _, item in ipairs(me.bags) do known[item[1]] = true end
+		knownReady = true
+	end
+	Changed()
+end
+
+local function ScanBank()
+	if not me or not bankOpen then return end
+	local items, slots = Read(BankIDs())
+	if slots > 0 then
+		me.bank = items
+		me.bankTime = time()
+		for _, item in ipairs(items) do known[item[1]] = true end
+	end
+	local account = AccountIDs()
+	if #account > 0 then
+		local warbandItems, warbandSlots = Read(account)
+		if warbandSlots > 0 then
+			inv.warband = inv.warband or {}
+			inv.warband.items = warbandItems
+			inv.warband.time = time()
+		end
+	end
+	Changed()
+end
+
+local function ReadMoney()
+	if not me then return end
+	local money = GetMoney()
+	if not S.IsSecret(money) then me.money = money end
+	if C_Bank and C_Bank.FetchDepositedMoney and Enum and Enum.BankType and Enum.BankType.Account then
+		local ok, value = pcall(C_Bank.FetchDepositedMoney, Enum.BankType.Account)
+		if ok and type(value) == "number" and not S.IsSecret(value) then
+			inv.warband = inv.warband or {}
+			inv.warband.money = value
+		end
+	end
+end
+
+local function ScanMoney()
+	ReadMoney()
+	if M.view and M.view:IsShown() then M:Refresh() end
+end
+
+-- Several bag events come in a row; scan once a moment after the last one.
+local queued = {}
+local function Queue(key, fn, delay)
+	if queued[key] then return end
+	queued[key] = true
+	C_Timer.After(delay or 0.3, function()
+		queued[key] = nil
+		fn()
+	end)
+end
+
+local function BuildIndex()
+	index, warbandIndex = {}, {}
+	for key, char in pairs(inv.chars) do
+		for _, place in ipairs({ "bags", "bank" }) do
+			for _, item in ipairs(char[place] or {}) do
+				local id = ItemID(item[1])
+				if id then
+					local perItem = index[id] or {}
+					index[id] = perItem
+					local entry = perItem[key] or { bags = 0, bank = 0 }
+					perItem[key] = entry
+					entry[place] = entry[place] + (item[2] or 1)
+				end
+			end
+		end
+	end
+	for _, item in ipairs(inv.warband and inv.warband.items or {}) do
+		local id = ItemID(item[1])
+		if id then warbandIndex[id] = (warbandIndex[id] or 0) + (item[2] or 1) end
+	end
+end
+
+-- Characters in display order: this one first, then the others of this realm, then other realms.
+local function Characters()
+	local list = {}
+	for key, char in pairs(inv.chars) do list[#list + 1] = { key = key, char = char } end
+	local realm = GetRealmName()
+	table.sort(list, function(a, b)
+		if (a.char == me) ~= (b.char == me) then return a.char == me end
+		local ar, br = a.char.realm == realm, b.char.realm == realm
+		if ar ~= br then return ar end
+		return a.key < b.key
+	end)
+	return list
+end
+
+local function CharName(char, key)
+	local name = char.name or key
+	if char.realm and char.realm ~= GetRealmName() then name = name .. "-" .. char.realm end
+	local c = char.class and (C_ClassColor and C_ClassColor.GetClassColor(char.class) or (RAID_CLASS_COLORS and RAID_CLASS_COLORS[char.class]))
+	if c then return ("|cff%02x%02x%02x%s|r"):format(c.r * 255, c.g * 255, c.b * 255, name) end
+	return name
+end
+
+local function Places(entry)
+	local parts = {}
+	if entry.bags > 0 then parts[#parts + 1] = L.COUNT_BAGS:format(entry.bags) end
+	if entry.bank > 0 then parts[#parts + 1] = L.COUNT_BANK:format(entry.bank) end
+	return table.concat(parts, ", ")
+end
+
+------------------------------------------------------------------------
+-- Tooltip: how many of the item each character has
+------------------------------------------------------------------------
+local function AddCounts(tt, id)
+	if not inv or not id or S.IsSecret(id) or not S:Get("bags", "tooltipCount") then return end
+	if tt ~= GameTooltip and tt ~= ItemRefTooltip then return end
+	if not index then BuildIndex() end
+	local perItem, warband = index[id], warbandIndex[id]
+	if not perItem and not warband then return end
+	local rows, total = {}, 0
+	for _, entry in ipairs(Characters()) do
+		local counts = perItem and perItem[entry.key]
+		if counts and counts.bags + counts.bank > 0 then
+			rows[#rows + 1] = { CharName(entry.char, entry.key), Places(counts), mine = entry.char == me, bank = counts.bank }
+			total = total + counts.bags + counts.bank
+		end
+	end
+	if warband and warband > 0 then
+		rows[#rows + 1] = { L.WARBAND, L.COUNT_BANK:format(warband) }
+		total = total + warband
+	end
+	-- nothing Blizzard does not show already: only what this character carries
+	if #rows == 0 or (#rows == 1 and rows[1].mine and rows[1].bank == 0) then return end
+	tt:AddLine(" ")
+	for _, row in ipairs(rows) do tt:AddDoubleLine(row[1], row[2], 1, 1, 1, 1, 1, 1) end
+	if #rows > 1 then tt:AddDoubleLine(L.COUNT_TOTAL, tostring(total), 1, 0.82, 0, 1, 1, 1) end
+	tt:Show()
+end
+
+------------------------------------------------------------------------
+-- Gold of all characters (tooltip on the money in the bag window and the Gold tab of the bank view)
+------------------------------------------------------------------------
+function M:GoldRows()
+	local rows, total = {}, 0
+	for _, entry in ipairs(Characters()) do
+		if entry.char.money then
+			rows[#rows + 1] = { CharName(entry.char, entry.key), entry.char.money }
+			total = total + entry.char.money
+		end
+	end
+	table.sort(rows, function(a, b) return a[2] > b[2] end)
+	if inv.warband and inv.warband.money and inv.warband.money > 0 then
+		rows[#rows + 1] = { L.WARBAND, inv.warband.money }
+		total = total + inv.warband.money
+	end
+	return rows, total
+end
+
+local function GoldTooltip(owner)
+	if not inv or not S:Get("bags", "goldTooltip") then return end
+	ReadMoney()
+	if not (GameTooltip:IsShown() and GameTooltip:GetOwner() == owner) then
+		GameTooltip:SetOwner(owner, "ANCHOR_TOPRIGHT")
+		GameTooltip:ClearLines()
+		GameTooltip:AddLine(L.GOLD_TITLE)
+	else
+		GameTooltip:AddLine(" ")
+		GameTooltip:AddLine(L.GOLD_TITLE)
+	end
+	local rows, total = M:GoldRows()
+	for _, row in ipairs(rows) do GameTooltip:AddDoubleLine(row[1], Money(row[2]), 1, 1, 1, 1, 1, 1) end
+	if #rows > 1 then GameTooltip:AddDoubleLine(L.COUNT_TOTAL, Money(total), 1, 0.82, 0, 1, 1, 1) end
+	GameTooltip:Show()
+end
+
+local goldHooked = {}
+local function HookGold(frame)
+	if not frame or goldHooked[frame] then return end
+	goldHooked[frame] = true
+	local function Enter(self) GoldTooltip(self) end
+	local function Leave() GameTooltip:Hide() end
+	local targets = { frame }
+	local name = frame:GetName()
+	for _, part in ipairs({ "GoldButton", "SilverButton", "CopperButton" }) do
+		targets[#targets + 1] = frame[part] or (name and _G[name .. part])
+	end
+	for _, target in ipairs(targets) do
+		if target.HookScript then
+			if target == frame and not frame:IsMouseEnabled() then frame:EnableMouse(true) end
+			target:HookScript("OnEnter", Enter)
+			target:HookScript("OnLeave", Leave)
+		end
+	end
+end
+
+local function HookGoldFrames()
+	HookGold(ContainerFrameCombinedBags and ContainerFrameCombinedBags.MoneyFrame)
+	HookGold(_G.ContainerFrame1MoneyFrame)
+	HookGold(_G.ContainerFrame1 and _G.ContainerFrame1.MoneyFrame)
+end
+
+------------------------------------------------------------------------
+-- Bag slots: item level on equipment and a glow on new items
+------------------------------------------------------------------------
+local QUALITY_COLORS = BAG_ITEM_QUALITY_COLORS or ITEM_QUALITY_COLORS or {}
+local NO_LEVEL = { INVTYPE_BAG = true, INVTYPE_TABARD = true, INVTYPE_BODY = true, INVTYPE_QUIVER = true, INVTYPE_AMMO = true }
+local seen = {}      -- bag:slot:link of new items the mouse was over
+
+local function ItemLevel(bag, slot, link)
+	local _, _, quality, baseLevel, _, _, _, _, equipLoc, _, _, classID = GetItemInfo(link)
+	if not quality then return nil end
+	if not (classID == 2 or classID == 4) or not equipLoc or equipLoc == "" or NO_LEVEL[equipLoc] then return nil end
+	local level
+	if C_Item and C_Item.GetCurrentItemLevel and ItemLocation and ItemLocation.CreateFromBagAndSlot then
+		local ok, value = pcall(function() return C_Item.GetCurrentItemLevel(ItemLocation:CreateFromBagAndSlot(bag, slot)) end)
+		if ok then level = value end
+	end
+	if not level then
+		local detailed = (C_Item and C_Item.GetDetailedItemLevelInfo) or GetDetailedItemLevelInfo
+		if detailed then level = detailed(link) end
+	end
+	level = level or baseLevel
+	if type(level) ~= "number" or S.IsSecret(level) or level <= 1 then return nil end
+	return level, quality
+end
+
+local function IsNew(bag, slot, link)
+	if seen[bag .. ":" .. slot .. ":" .. link] then return false end
+	if C_NewItems and C_NewItems.IsNewItem then
+		local ok, new = pcall(C_NewItems.IsNewItem, bag, slot)
+		return ok and new and true or false
+	end
+	return knownReady and not known[link]
+end
+
+local function Overlay(button)
+	if button.sundryOverlay then return button.sundryOverlay end
+	local o = CreateFrame("Frame", nil, button)
+	o:SetAllPoints()
+	o:SetFrameLevel(button:GetFrameLevel() + 3)
+	o.level = o:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+	o.level:SetPoint("TOPLEFT", 2, -2)
+	o.glow = o:CreateTexture(nil, "OVERLAY")
+	o.glow:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+	o.glow:SetBlendMode("ADD")
+	o.glow:SetVertexColor(1, 0.85, 0.2)
+	o.glow:SetPoint("CENTER")
+	local size = (button:GetWidth() or 37) * 1.8
+	o.glow:SetSize(size, size)
+	o.glow:Hide()
+	button:HookScript("OnEnter", function(self)
+		local data = self.sundryOverlay
+		if data and data.key then
+			seen[data.key] = true
+			if data.link then known[data.link] = true end
+			data.glow:Hide()
+		end
+	end)
+	button.sundryOverlay = o
+	return o
+end
+
+local function ButtonPlace(button)
+	local slot = button:GetID()
+	local bag = button.GetBagID and button:GetBagID()
+	if bag == nil then
+		local parent = button:GetParent()
+		bag = parent and parent:GetID()
+	end
+	return bag, slot
+end
+
+local function UpdateButton(button)
+	local showLevel, showNew = S:Get("bags", "itemLevel"), S:Get("bags", "newGlow")
+	local o = button.sundryOverlay
+	if not showLevel and not showNew then
+		if o then o.level:SetText("") o.glow:Hide() end
+		return
+	end
+	local bag, slot = ButtonPlace(button)
+	local link = bag and slot and slot > 0 and SlotItem(bag, slot)
+	if not link then
+		if o then o.level:SetText("") o.glow:Hide() o.key, o.link = nil, nil end
+		return
+	end
+	o = Overlay(button)
+	o.key, o.link = bag .. ":" .. slot .. ":" .. link, link
+	local level, quality = nil, nil
+	if showLevel then level, quality = ItemLevel(bag, slot, link) end
+	if level then
+		o.level:SetText(level)
+		local c = QUALITY_COLORS[quality]
+		if c then o.level:SetTextColor(c.r, c.g, c.b) else o.level:SetTextColor(1, 1, 1) end
+	else
+		o.level:SetText("")
+	end
+	o.glow:SetShown(showNew and IsNew(bag, slot, link) and true or false)
+end
+
+local function FrameButtons(frame)
+	local list = {}
+	if frame.EnumerateValidItems then
+		for _, button in frame:EnumerateValidItems() do list[#list + 1] = button end
+	elseif type(frame.Items) == "table" then
+		for _, button in ipairs(frame.Items) do list[#list + 1] = button end
+	elseif frame:GetName() then
+		for i = 1, 40 do
+			local button = _G[frame:GetName() .. "Item" .. i]
+			if not button then break end
+			list[#list + 1] = button
+		end
+	end
+	return list
+end
+
+local function ContainerFrames()
+	local list = {}
+	if ContainerFrameCombinedBags then list[#list + 1] = ContainerFrameCombinedBags end
+	for i = 1, 13 do
+		local frame = _G["ContainerFrame" .. i]
+		if frame then list[#list + 1] = frame end
+	end
+	return list
+end
+
+local function UpdateFrame(frame)
+	if not frame or not frame:IsShown() then return end
+	for _, button in ipairs(FrameButtons(frame)) do
+		if button:IsShown() then UpdateButton(button) end
+	end
+end
+
+local function UpdateAllFrames()
+	for _, frame in ipairs(ContainerFrames()) do UpdateFrame(frame) end
+end
+
+------------------------------------------------------------------------
+-- Button in the bag window that opens the bank view
+------------------------------------------------------------------------
+local function BankButton(frame)
+	if frame.sundryBank then return frame.sundryBank end
+	local b = CreateFrame("Button", nil, frame)
+	b:SetSize(18, 18)
+	local close = frame.CloseButton or (frame:GetName() and _G[frame:GetName() .. "CloseButton"])
+	if close then
+		b:SetPoint("RIGHT", close, "LEFT", -2, 0)
+	else
+		b:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -28, -4)
+	end
+	b:SetFrameLevel((close and close:GetFrameLevel() or frame:GetFrameLevel()) + 1)
+	b:SetNormalTexture("Interface\\Icons\\INV_Box_02")
+	b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+	b:SetScript("OnClick", function() M:Toggle() end)
+	b:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip_SetTitle(GameTooltip, L.BANK_VIEW)
+		GameTooltip:AddLine(L.BANK_BUTTON_TT, 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	b:SetScript("OnLeave", GameTooltip_Hide)
+	frame.sundryBank = b
+	return b
+end
+
+local function ApplyBankButtons()
+	local on = S:Get("bags", "bankButton")
+	for _, frame in ipairs({ ContainerFrameCombinedBags, _G.ContainerFrame1 }) do
+		if frame then
+			if on then BankButton(frame):Show() elseif frame.sundryBank then frame.sundryBank:Hide() end
+		end
+	end
+end
+
+------------------------------------------------------------------------
+-- Reagents into the bank when it opens (optional, Shift pauses it)
+------------------------------------------------------------------------
+local function DepositReagents()
+	if not S:Get("bags", "reagentDeposit") or IsShiftKeyDown() then return end
+	if DepositReagentBank and (not IsReagentBankUnlocked or IsReagentBankUnlocked()) then
+		DepositReagentBank()
+		S.Print(L.REAGENTS_DEPOSITED_ALL)
+		return
+	end
+	local bag = BagIndex.ReagentBag
+	if not bag then return end
+	local list = {}
+	for slot = 1, NumSlots(bag) do
+		if SlotItem(bag, slot) then list[#list + 1] = slot end
+	end
+	if #list == 0 then return end
+	local i = 0
+	local function Step()
+		i = i + 1
+		local slot = list[i]
+		if not slot or not bankOpen then
+			if i > 1 then S.Print(L.REAGENTS_DEPOSITED:format(i - 1)) end
+			return
+		end
+		if SlotItem(bag, slot) then UseItem(bag, slot) end
+		C_Timer.After(0.1, Step)
+	end
+	Step()
+end
+
+------------------------------------------------------------------------
+-- Bank view: the saved bank, bags and gold of every character, and the search over all of them
+------------------------------------------------------------------------
+local COLUMNS, SIZE, GAP = 10, 36, 4
+local TABS = { "bank", "bags", "warband", "gold" }
+
+local function Icon(link)
+	local id = ItemID(link)
+	if GetItemInfoInstant and link then
+		local _, _, _, _, icon = GetItemInfoInstant(link)
+		if icon then return icon end
+	end
+	return id and GetItemIcon and GetItemIcon(id) or "Interface\\Icons\\INV_Misc_QuestionMark"
+end
+
+local function Quality(link)
+	return select(3, GetItemInfo(link))
+end
+
+local function ItemButton(parent)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetSize(SIZE, SIZE)
+	b.icon = b:CreateTexture(nil, "ARTWORK")
+	b.icon:SetAllPoints()
+	b.border = b:CreateTexture(nil, "OVERLAY")
+	b.border:SetTexture("Interface\\Common\\WhiteIconFrame")
+	b.border:SetAllPoints()
+	b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+	b.count:SetPoint("BOTTOMRIGHT", -2, 2)
+	b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	b:SetScript("OnEnter", function(self)
+		if not self.link then return end
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetHyperlink(self.link)
+		GameTooltip:Show()
+	end)
+	b:SetScript("OnLeave", GameTooltip_Hide)
+	b:SetScript("OnClick", function(self)
+		if self.link and HandleModifiedItemClick then HandleModifiedItemClick(self.link) end
+	end)
+	return b
+end
+
+local function SetItem(b, link, count)
+	b.link = link
+	b.icon:SetTexture(Icon(link))
+	b.count:SetText(count and count > 1 and count or "")
+	local quality = Quality(link) or 1
+	local c = QUALITY_COLORS[quality]
+	if c and quality >= 2 then
+		b.border:SetVertexColor(c.r, c.g, c.b)
+		b.border:Show()
+	else
+		b.border:Hide()
+	end
+	b:Show()
+end
+
+function M:CreateView()
+	local f = CreateFrame("Frame", "SundryBankFrame", UIParent, "BasicFrameTemplateWithInset")
+	f:SetSize(COLUMNS * (SIZE + GAP) + 50, 520)
+	f:SetPoint("CENTER")
+	f:SetFrameStrata("HIGH")
+	f:SetToplevel(true)
+	f:SetMovable(true)
+	f:SetClampedToScreen(true)
+	f:EnableMouse(true)
+	f:RegisterForDrag("LeftButton")
+	f:SetScript("OnDragStart", f.StartMoving)
+	f:SetScript("OnDragStop", f.StopMovingOrSizing)
+	if f.TitleText then f.TitleText:SetText(L.BANK_VIEW) end
+	tinsert(UISpecialFrames, "SundryBankFrame")
+
+	-- character: previous / name / next, forget
+	local prev = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+	prev:SetSize(24, 22)
+	prev:SetPoint("TOPLEFT", 12, -30)
+	prev:SetText("<")
+	prev:SetScript("OnClick", function() M:Step(-1) end)
+	local nextButton = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+	nextButton:SetSize(24, 22)
+	nextButton:SetPoint("LEFT", prev, "RIGHT", 150, 0)
+	nextButton:SetText(">")
+	nextButton:SetScript("OnClick", function() M:Step(1) end)
+	f.charName = f:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+	f.charName:SetPoint("LEFT", prev, "RIGHT", 4, 0)
+	f.charName:SetPoint("RIGHT", nextButton, "LEFT", -4, 0)
+	f.prev, f.next = prev, nextButton
+	local forget = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+	forget:SetSize(90, 22)
+	forget:SetPoint("TOPRIGHT", -12, -30)
+	forget:SetText(L.FORGET_BTN)
+	forget:SetScript("OnClick", function()
+		local entry = M.chars and M.chars[M.charIndex]
+		if entry and entry.char ~= me then
+			StaticPopup_Show("SUNDRY_FORGET_CHAR", entry.char.name or entry.key, nil, entry.key)
+		end
+	end)
+	forget:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText(L.FORGET_TT, 1, 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	forget:SetScript("OnLeave", GameTooltip_Hide)
+	f.forget = forget
+
+	-- tabs
+	f.tabs = {}
+	local last
+	for _, tab in ipairs(TABS) do
+		local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+		b:SetSize(84, 22)
+		if last then b:SetPoint("LEFT", last, "RIGHT", 4, 0) else b:SetPoint("TOPLEFT", 12, -58) end
+		b:SetText(L["TAB_" .. tab:upper()])
+		b:SetScript("OnClick", function()
+			M.tab = tab
+			M:Refresh()
+		end)
+		f.tabs[tab] = b
+		last = b
+	end
+
+	-- search over all characters
+	local ok, search = pcall(CreateFrame, "EditBox", nil, f, "SearchBoxTemplate")
+	if not ok then search = CreateFrame("EditBox", nil, f, "InputBoxTemplate") end
+	search:SetSize(f:GetWidth() - 34, 20)
+	search:SetPoint("TOPLEFT", 18, -86)
+	search:SetAutoFocus(false)
+	search:HookScript("OnTextChanged", function(self)
+		M.query = strtrim(self:GetText() or ""):lower()
+		M:Refresh()
+	end)
+	search:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+	search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+	if search.Instructions then search.Instructions:SetText(L.SEARCH_ALL) end
+	f.search = search
+
+	f.info = f:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+	f.info:SetPoint("TOPLEFT", 14, -112)
+	f.info:SetPoint("RIGHT", -14, 0)
+	f.info:SetJustifyH("LEFT")
+
+	local scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
+	scroll:SetPoint("TOPLEFT", 10, -130)
+	scroll:SetPoint("BOTTOMRIGHT", -30, 10)
+	local content = CreateFrame("Frame", nil, scroll)
+	content:SetSize(COLUMNS * (SIZE + GAP), 10)
+	scroll:SetScrollChild(content)
+	f.scroll, f.content = scroll, content
+	f.buttons, f.texts = {}, {}
+	f:SetScript("OnShow", function() M:Refresh() end)
+	f:Hide()
+	self.view = f
+	return f
+end
+
+-- Pools of item buttons and text lines in the scroll area
+local used = { buttons = 0, texts = 0 }
+local function NextButton(f)
+	used.buttons = used.buttons + 1
+	local b = f.buttons[used.buttons]
+	if not b then
+		b = ItemButton(f.content)
+		f.buttons[used.buttons] = b
+	end
+	b:ClearAllPoints()
+	return b
+end
+local function NextText(f, font)
+	used.texts = used.texts + 1
+	local t = f.texts[used.texts]
+	if not t then
+		t = f.content:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+		t:SetJustifyH("LEFT")
+		f.texts[used.texts] = t
+	end
+	t:SetFontObject(font or "GameFontHighlight")
+	t:ClearAllPoints()
+	t:SetTextColor(1, 1, 1)
+	t:Show()
+	return t
+end
+
+local function When(stamp)
+	return stamp and date(L.DATE_FORMAT, stamp) or nil
+end
+
+-- A grid of items under a heading; returns the new y.
+local function Grid(f, y, heading, items)
+	if heading then
+		local t = NextText(f, "GameFontNormal")
+		t:SetPoint("TOPLEFT", 2, y)
+		t:SetText(heading)
+		y = y - 20
+	end
+	for i, item in ipairs(items) do
+		local b = NextButton(f)
+		local col, row = (i - 1) % COLUMNS, math.floor((i - 1) / COLUMNS)
+		b:SetPoint("TOPLEFT", col * (SIZE + GAP), y - row * (SIZE + GAP))
+		SetItem(b, item[1], item[2])
+	end
+	return y - math.ceil(#items / COLUMNS) * (SIZE + GAP) - 8
+end
+
+local function Line(f, y, left, right)
+	local t = NextText(f)
+	t:SetPoint("TOPLEFT", 2, y)
+	t:SetText(left)
+	if right then
+		local r = NextText(f)
+		r:SetPoint("TOPRIGHT", f.content, "TOPRIGHT", -2, y)
+		r:SetJustifyH("RIGHT")
+		r:SetText(right)
+	end
+	return y - 18
+end
+
+local function Search(query)
+	local results, order = {}, {}
+	local function Add(link, count, owner, place)
+		local id = ItemID(link)
+		local name = ItemName(link)
+		if not id or not name or not name:lower():find(query, 1, true) then return end
+		local r = results[id]
+		if not r then
+			r = { link = link, name = name, owners = {}, ownerOrder = {}, total = 0 }
+			results[id] = r
+			order[#order + 1] = r
+		end
+		local o = r.owners[owner]
+		if not o then
+			o = { bags = 0, bank = 0 }
+			r.owners[owner] = o
+			r.ownerOrder[#r.ownerOrder + 1] = owner
+		end
+		o[place] = o[place] + count
+		r.total = r.total + count
+	end
+	for _, entry in ipairs(Characters()) do
+		local label = CharName(entry.char, entry.key)
+		for _, place in ipairs({ "bags", "bank" }) do
+			for _, item in ipairs(entry.char[place] or {}) do Add(item[1], item[2] or 1, label, place) end
+		end
+	end
+	for _, item in ipairs(inv.warband and inv.warband.items or {}) do Add(item[1], item[2] or 1, L.WARBAND, "bank") end
+	table.sort(order, function(a, b) return a.name < b.name end)
+	return order
+end
+
+function M:Refresh()
+	local f = self.view
+	if not f or not f:IsShown() or not inv then return end
+	used.buttons, used.texts = 0, 0
+	self.chars = Characters()
+	if not self.charIndex or not self.chars[self.charIndex] then
+		self.charIndex = 1
+		for i, entry in ipairs(self.chars) do
+			if entry.char == me then self.charIndex = i end
+		end
+	end
+	local entry = self.chars[self.charIndex]
+	local char = entry and entry.char or {}
+	f.charName:SetText(entry and CharName(char, entry.key) or "")
+	f.prev:SetEnabled(#self.chars > 1)
+	f.next:SetEnabled(#self.chars > 1)
+	f.forget:SetEnabled(entry and char ~= me or false)
+	self.tab = self.tab or "bank"
+	local hasWarband = inv.warband and inv.warband.items and true or false
+	for tab, b in pairs(f.tabs) do
+		if tab == self.tab then b:LockHighlight() else b:UnlockHighlight() end
+		b:SetEnabled(tab ~= "warband" or hasWarband)
+	end
+	if self.tab == "warband" and not hasWarband then self.tab = "bank" end
+
+	local y = 0
+	local query = self.query or ""
+	if #query >= 2 then
+		local results = Search(query)
+		f.info:SetText(#results == 0 and L.SEARCH_NONE or L.SEARCH_RESULTS:format(#results))
+		for i, r in ipairs(results) do
+			if i > 100 then break end
+			local b = NextButton(f)
+			b:SetPoint("TOPLEFT", 0, y)
+			SetItem(b, r.link, nil)
+			local name = NextText(f)
+			name:SetPoint("TOPLEFT", SIZE + 8, y - 2)
+			name:SetText(r.link .. "  |cffffffffx" .. r.total .. "|r")
+			local parts = {}
+			for _, owner in ipairs(r.ownerOrder) do parts[#parts + 1] = owner .. ": " .. Places(r.owners[owner]) end
+			local where = NextText(f, "GameFontHighlightSmall")
+			where:SetPoint("TOPLEFT", SIZE + 8, y - 18)
+			where:SetPoint("RIGHT", f.content, "RIGHT", 0, 0)
+			where:SetText(table.concat(parts, "   "))
+			y = y - SIZE - 8
+		end
+	elseif self.tab == "bank" then
+		if char.bankTime then
+			f.info:SetText(L.BANK_STATE:format(When(char.bankTime)))
+			local bank, reagent = {}, {}
+			for _, item in ipairs(char.bank or {}) do
+				if item[3] == "reagent" then reagent[#reagent + 1] = item else bank[#bank + 1] = item end
+			end
+			y = Grid(f, y, nil, bank)
+			if #reagent > 0 then y = Grid(f, y, L.REAGENT_BANK, reagent) end
+			if #bank + #reagent == 0 then y = Line(f, y, L.BANK_EMPTY) end
+		else
+			f.info:SetText(L.BANK_NEVER)
+		end
+	elseif self.tab == "bags" then
+		f.info:SetText(char.bagsTime and L.BAGS_STATE:format(When(char.bagsTime)) or "")
+		y = Grid(f, y, nil, char.bags or {})
+	elseif self.tab == "warband" then
+		f.info:SetText(L.BANK_STATE:format(When(inv.warband.time) or "?"))
+		y = Grid(f, y, nil, inv.warband.items or {})
+	else
+		ReadMoney()
+		local rows, total = self:GoldRows()
+		f.info:SetText(L.GOLD_TITLE)
+		for _, row in ipairs(rows) do y = Line(f, y, row[1], Money(row[2])) end
+		if #rows > 1 then
+			y = y - 4
+			y = Line(f, y, "|cffffd100" .. L.COUNT_TOTAL .. "|r", Money(total))
+		end
+	end
+	for i = used.buttons + 1, #f.buttons do f.buttons[i]:Hide() end
+	for i = used.texts + 1, #f.texts do f.texts[i]:Hide() end
+	f.content:SetHeight(math.max(-y, 10))
+end
+
+function M:Step(delta)
+	if not self.chars or #self.chars == 0 then return end
+	self.charIndex = ((self.charIndex or 1) - 1 + delta) % #self.chars + 1
+	self:Refresh()
+end
+
+function M:Toggle(query)
+	if not inv then return end
+	local f = self.view or self:CreateView()
+	if query and query ~= "" then
+		f:Show()
+		f.search:SetText(query)
+		return
+	end
+	f:SetShown(not f:IsShown())
+end
+
+StaticPopupDialogs["SUNDRY_FORGET_CHAR"] = {
+	text = L.FORGET_CONFIRM,
+	button1 = YES,
+	button2 = NO,
+	OnAccept = function(_, key)
+		if key and inv and inv.chars[key] and inv.chars[key] ~= me then
+			inv.chars[key] = nil
+			M.charIndex = nil
+			Changed()
+		end
+	end,
+	timeout = 0,
+	whileDead = true,
+	hideOnEscape = true,
+	preferredIndex = 3,
+}
+
+------------------------------------------------------------------------
+function M:Init()
+	S.root.inventory = S.root.inventory or {}
+	inv = S.root.inventory
+	inv.chars = inv.chars or {}
+	local key = S.CharKey()
+	me = inv.chars[key] or {}
+	inv.chars[key] = me
+	me.name, me.realm = UnitName("player"), GetRealmName()
+	me.class = select(2, UnitClass("player"))
+
+	ScanBags()
+	ScanMoney()
+	S:On("BAG_UPDATE_DELAYED", function()
+		Queue("bags", ScanBags)
+		if bankOpen then Queue("bank", ScanBank) end
+		Queue("slots", UpdateAllFrames, 0.05)
+	end)
+	S:On("BANKFRAME_OPENED", function()
+		bankOpen = true
+		Queue("bank", ScanBank)
+		ScanMoney()
+		C_Timer.After(0.3, DepositReagents)
+	end)
+	S:On("BANKFRAME_CLOSED", function() bankOpen = nil end)
+	for _, event in ipairs({ "PLAYERBANKSLOTS_CHANGED", "PLAYERREAGENTBANKSLOTS_CHANGED", "PLAYERBANKBAGSLOTS_CHANGED", "PLAYER_ACCOUNT_BANK_TAB_SLOTS_CHANGED" }) do
+		S:On(event, function() if bankOpen then Queue("bank", ScanBank) end end)
+	end
+	S:On("PLAYER_MONEY", ScanMoney)
+	S:On("ACCOUNT_MONEY", ScanMoney)
+	-- item levels of items whose data was not there yet
+	S:On("GET_ITEM_INFO_RECEIVED", function() Queue("slots", UpdateAllFrames, 0.2) end)
+
+	if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
+		TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tt, data)
+			AddCounts(tt, data and data.id)
+		end)
+	else
+		for _, tt in ipairs({ GameTooltip, ItemRefTooltip }) do
+			if tt then
+				tt:HookScript("OnTooltipSetItem", function(self)
+					if self.sundryCounted then return end
+					self.sundryCounted = true
+					local _, link = self:GetItem()
+					AddCounts(self, ItemID(link))
+				end)
+				tt:HookScript("OnTooltipCleared", function(self) self.sundryCounted = nil end)
+			end
+		end
+	end
+
+	for _, frame in ipairs(ContainerFrames()) do
+		if type(frame.UpdateItems) == "function" then hooksecurefunc(frame, "UpdateItems", UpdateFrame) end
+		frame:HookScript("OnShow", function(self) C_Timer.After(0, function() UpdateFrame(self) end) end)
+	end
+	S.Hook("ContainerFrame_Update", UpdateFrame)
+	HookGoldFrames()
+end
+
+function M:Apply()
+	ApplyBankButtons()
+	UpdateAllFrames()
+end
+S:AlsoApply("bags", function() M:Apply() end)
