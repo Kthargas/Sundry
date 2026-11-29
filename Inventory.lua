@@ -101,17 +101,25 @@ local function AccountIDs()
 	return list
 end
 
+-- Items as a list (for counts and search) and slot by slot per container (for the bank view, empty slots too)
 local function Read(ids)
-	local items, slots = {}, 0
+	local items, slots, layout = {}, 0, {}
 	for _, entry in ipairs(ids) do
 		local n = NumSlots(entry.id)
 		slots = slots + n
-		for slot = 1, n do
-			local link, count = SlotItem(entry.id, slot)
-			if link then items[#items + 1] = { link, count, entry.group } end
+		if n > 0 then
+			local bag = { id = entry.id, size = n, slots = {} }
+			layout[#layout + 1] = bag
+			for slot = 1, n do
+				local link, count = SlotItem(entry.id, slot)
+				if link then
+					items[#items + 1] = { link, count, entry.group }
+					bag.slots[slot] = { link, count }
+				end
+			end
 		end
 	end
-	return items, slots
+	return items, slots, layout
 end
 
 ------------------------------------------------------------------------
@@ -131,7 +139,8 @@ end
 
 local function ScanBags()
 	if not me then return end
-	me.bags = Read(BagIDs())
+	local bags, _, layout = Read(BagIDs())
+	me.bags, me.bagsLayout = bags, layout
 	me.bagsTime = time()
 	if not knownReady then
 		for _, item in ipairs(me.bags) do known[item[1]] = true end
@@ -142,18 +151,18 @@ end
 
 local function ScanBank()
 	if not me or not bankOpen then return end
-	local items, slots = Read(BankIDs())
+	local items, slots, layout = Read(BankIDs())
 	if slots > 0 then
-		me.bank = items
+		me.bank, me.bankLayout = items, layout
 		me.bankTime = time()
 		for _, item in ipairs(items) do known[item[1]] = true end
 	end
 	local account = AccountIDs()
 	if #account > 0 then
-		local warbandItems, warbandSlots = Read(account)
+		local warbandItems, warbandSlots, warbandLayout = Read(account)
 		if warbandSlots > 0 then
 			inv.warband = inv.warband or {}
-			inv.warband.items = warbandItems
+			inv.warband.items, inv.warband.layout = warbandItems, warbandLayout
 			inv.warband.time = time()
 		end
 	end
@@ -535,36 +544,50 @@ local function DepositReagents()
 end
 
 ------------------------------------------------------------------------
--- Bank view: the saved bank, bags and gold of every character, and the search over all of them
+-- Bank view: the saved bank of every character in a window built from Blizzard's own templates (frame with
+-- portrait, item buttons, empty slot art, search box, tabs at the bottom, money frame), so it looks like
+-- the bank window. Tabs: Bank, Bags, Warband (only where the client has one) and Gold. The search dims
+-- what does not match, like Blizzard's, and names the other characters that have it.
 ------------------------------------------------------------------------
-local COLUMNS, SIZE, GAP = 10, 36, 4
+local COLUMNS, SIZE, GAP = 14, 37, 5
 local TABS = { "bank", "bags", "warband", "gold" }
 
 local function Icon(link)
-	local id = ItemID(link)
 	if GetItemInfoInstant and link then
 		local _, _, _, _, icon = GetItemInfoInstant(link)
 		if icon then return icon end
 	end
+	local id = ItemID(link)
 	return id and GetItemIcon and GetItemIcon(id) or "Interface\\Icons\\INV_Misc_QuestionMark"
 end
 
-local function Quality(link)
-	return select(3, GetItemInfo(link))
+local function TryFrame(kind, name, parent, ...)
+	for i = 1, select("#", ...) do
+		local template = select(i, ...)
+		local ok, frame = pcall(CreateFrame, kind, name, parent, template)
+		if ok and frame then return frame, template end
+	end
+	return CreateFrame(kind, name, parent)
+end
+
+local function SlotArt(texture)
+	if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("bags-item-slot64") then
+		texture:SetAtlas("bags-item-slot64")
+	else
+		texture:SetTexture("Interface\\Buttons\\UI-EmptySlot-Disabled")
+		texture:SetTexCoord(0.140625, 0.859375, 0.140625, 0.859375)
+	end
 end
 
 local function ItemButton(parent)
-	local b = CreateFrame("Button", nil, parent)
+	local ok, b = pcall(CreateFrame, "ItemButton", nil, parent)
+	if not ok or not b then b = TryFrame("Button", nil, parent, "ItemButtonTemplate") end
 	b:SetSize(SIZE, SIZE)
-	b.icon = b:CreateTexture(nil, "ARTWORK")
-	b.icon:SetAllPoints()
-	b.border = b:CreateTexture(nil, "OVERLAY")
-	b.border:SetTexture("Interface\\Common\\WhiteIconFrame")
-	b.border:SetAllPoints()
-	b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
-	b.count:SetPoint("BOTTOMRIGHT", -2, 2)
-	b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	local bg = b:CreateTexture(nil, "BACKGROUND", nil, -1)
+	bg:SetAllPoints()
+	SlotArt(bg)
+	b.sundryBg = bg
+	if b.RegisterForClicks then b:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
 	b:SetScript("OnEnter", function(self)
 		if not self.link then return end
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -578,25 +601,43 @@ local function ItemButton(parent)
 	return b
 end
 
-local function SetItem(b, link, count)
+local function SetItem(b, link, count, dim)
 	b.link = link
-	b.icon:SetTexture(Icon(link))
-	b.count:SetText(count and count > 1 and count or "")
-	local quality = Quality(link) or 1
-	local c = QUALITY_COLORS[quality]
-	if c and quality >= 2 then
-		b.border:SetVertexColor(c.r, c.g, c.b)
-		b.border:Show()
-	else
-		b.border:Hide()
+	local icon = link and Icon(link) or nil
+	if SetItemButtonTexture then SetItemButtonTexture(b, icon) elseif b.icon then b.icon:SetTexture(icon) end
+	if SetItemButtonCount then SetItemButtonCount(b, link and count or 0) end
+	local quality = link and select(3, GetItemInfo(link)) or nil
+	if SetItemButtonQuality then
+		pcall(SetItemButtonQuality, b, quality, link)
+	elseif b.IconBorder then
+		local c = quality and quality >= 2 and QUALITY_COLORS[quality]
+		if c then b.IconBorder:SetVertexColor(c.r, c.g, c.b) b.IconBorder:Show() else b.IconBorder:Hide() end
 	end
+	if SetItemButtonDesaturated then SetItemButtonDesaturated(b, dim and true or false) end
+	b:SetAlpha(dim and 0.35 or 1)
 	b:Show()
 end
 
+local function Title(f, text)
+	if f.SetTitle then f:SetTitle(text) return end
+	local fs = f.TitleText or (f.TitleContainer and f.TitleContainer.TitleText) or _G[f:GetName() .. "TitleText"]
+	if fs then fs:SetText(text) end
+end
+
+local function Portrait(f)
+	local tex = f.portrait or (f.PortraitContainer and f.PortraitContainer.portrait) or _G[f:GetName() .. "Portrait"]
+	if not tex then return end
+	if SetPortraitToTexture then
+		SetPortraitToTexture(tex, "Interface\\Icons\\INV_Box_02")
+	else
+		tex:SetTexture("Interface\\Icons\\INV_Box_02")
+	end
+end
+
 function M:CreateView()
-	local f = CreateFrame("Frame", "SundryBankFrame", UIParent, "BasicFrameTemplateWithInset")
-	f:SetSize(COLUMNS * (SIZE + GAP) + 50, 520)
-	f:SetPoint("CENTER")
+	local f = TryFrame("Frame", "SundryBankFrame", UIParent, "ButtonFrameTemplate", "PortraitFrameTemplate", "BasicFrameTemplateWithInset")
+	f:SetSize(COLUMNS * (SIZE + GAP) + 36, 520)
+	f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 40, -110)
 	f:SetFrameStrata("HIGH")
 	f:SetToplevel(true)
 	f:SetMovable(true)
@@ -605,27 +646,71 @@ function M:CreateView()
 	f:RegisterForDrag("LeftButton")
 	f:SetScript("OnDragStart", f.StartMoving)
 	f:SetScript("OnDragStop", f.StopMovingOrSizing)
-	if f.TitleText then f.TitleText:SetText(L.BANK_VIEW) end
+	Portrait(f)
 	tinsert(UISpecialFrames, "SundryBankFrame")
+	local area = f.Inset or f
 
-	-- character: previous / name / next, forget
-	local prev = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-	prev:SetSize(24, 22)
-	prev:SetPoint("TOPLEFT", 12, -30)
-	prev:SetText("<")
-	prev:SetScript("OnClick", function() M:Step(-1) end)
-	local nextButton = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-	nextButton:SetSize(24, 22)
-	nextButton:SetPoint("LEFT", prev, "RIGHT", 150, 0)
-	nextButton:SetText(">")
-	nextButton:SetScript("OnClick", function() M:Step(1) end)
-	f.charName = f:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-	f.charName:SetPoint("LEFT", prev, "RIGHT", 4, 0)
-	f.charName:SetPoint("RIGHT", nextButton, "LEFT", -4, 0)
-	f.prev, f.next = prev, nextButton
-	local forget = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-	forget:SetSize(90, 22)
-	forget:SetPoint("TOPRIGHT", -12, -30)
+	-- character: Blizzard's page arrows next to the portrait
+	local function Arrow(dir, delta)
+		local b = CreateFrame("Button", nil, f)
+		b:SetSize(26, 26)
+		b:SetNormalTexture("Interface\\Buttons\\UI-SpellbookIcon-" .. dir .. "Page-Up")
+		b:SetPushedTexture("Interface\\Buttons\\UI-SpellbookIcon-" .. dir .. "Page-Down")
+		b:SetDisabledTexture("Interface\\Buttons\\UI-SpellbookIcon-" .. dir .. "Page-Disabled")
+		b:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+		b:SetScript("OnClick", function() M:Step(delta) end)
+		return b
+	end
+	f.prev = Arrow("Prev", -1)
+	f.prev:SetPoint("TOPLEFT", 64, -28)
+	f.next = Arrow("Next", 1)
+	f.next:SetPoint("LEFT", f.prev, "RIGHT", 0, 0)
+	f.info = f:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+	f.info:SetPoint("LEFT", f.next, "RIGHT", 6, 0)
+	f.info:SetJustifyH("LEFT")
+
+	local search = TryFrame("EditBox", nil, f, "SearchBoxTemplate", "InputBoxTemplate")
+	search:SetSize(160, 20)
+	search:SetPoint("TOPRIGHT", -14, -32)
+	search:SetAutoFocus(false)
+	search:HookScript("OnTextChanged", function(self)
+		M.query = strtrim(self:GetText() or ""):lower()
+		M:Refresh()
+	end)
+	search:HookScript("OnEscapePressed", function(self) self:ClearFocus() end)
+	search:HookScript("OnEnterPressed", function(self) self:ClearFocus() end)
+	if search.Instructions then search.Instructions:SetText(L.SEARCH_ALL) end
+	f.search = search
+	f.info:SetPoint("RIGHT", search, "LEFT", -10, 0)
+
+	-- the other characters that have what the search finds
+	f.found = f:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+	f.found:SetJustifyH("LEFT")
+
+	local scroll = CreateFrame("ScrollFrame", "SundryBankScroll", area, "UIPanelScrollFrameTemplate")
+	scroll:SetPoint("TOPLEFT", area, "TOPLEFT", 6, -6)
+	scroll:SetPoint("BOTTOMRIGHT", area, "BOTTOMRIGHT", -26, 6)
+	local content = CreateFrame("Frame", nil, scroll)
+	content:SetSize(COLUMNS * (SIZE + GAP), 10)
+	scroll:SetScrollChild(content)
+	f.scroll, f.content = scroll, content
+	f.buttons, f.texts = {}, {}
+	if not f.Inset then
+		scroll:ClearAllPoints()
+		scroll:SetPoint("TOPLEFT", 12, -64)
+		scroll:SetPoint("BOTTOMRIGHT", -30, 34)
+	end
+	f.found:SetPoint("BOTTOMLEFT", scroll, "TOPLEFT", 0, 4)
+
+	-- money of the shown character, bottom left like in the bags
+	local money = TryFrame("Frame", "SundryBankMoneyFrame", f, "SmallMoneyFrameTemplate")
+	money:SetPoint("BOTTOMLEFT", 16, 8)
+	if MoneyFrame_SetType then pcall(MoneyFrame_SetType, money, "STATIC") end
+	f.money = money
+
+	local forget = TryFrame("Button", nil, f, "UIPanelButtonTemplate")
+	forget:SetSize(100, 22)
+	forget:SetPoint("BOTTOMRIGHT", -6, 4)
 	forget:SetText(L.FORGET_BTN)
 	forget:SetScript("OnClick", function()
 		local entry = M.chars and M.chars[M.charIndex]
@@ -641,50 +726,31 @@ function M:CreateView()
 	forget:SetScript("OnLeave", GameTooltip_Hide)
 	f.forget = forget
 
-	-- tabs
-	f.tabs = {}
+	-- tabs below the window, like the bank's
+	f.Tabs, f.tabOf = {}, {}
 	local last
-	for _, tab in ipairs(TABS) do
-		local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-		b:SetSize(84, 22)
-		if last then b:SetPoint("LEFT", last, "RIGHT", 4, 0) else b:SetPoint("TOPLEFT", 12, -58) end
+	for i, tab in ipairs(TABS) do
+		local b, template = TryFrame("Button", "SundryBankFrameTab" .. i, f, "PanelTabButtonTemplate", "CharacterFrameTabButtonTemplate", "UIPanelButtonTemplate")
+		b:SetID(i)
 		b:SetText(L["TAB_" .. tab:upper()])
+		if template == "UIPanelButtonTemplate" then b:SetSize(90, 22) end
+		if PanelTemplates_TabResize and template ~= "UIPanelButtonTemplate" then pcall(PanelTemplates_TabResize, b, 0) end
+		f.tabGap = template == "CharacterFrameTabButtonTemplate" and -15 or 3
+		if last then
+			b:SetPoint("LEFT", last, "RIGHT", f.tabGap, 0)
+		else
+			b:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 12, 2)
+		end
 		b:SetScript("OnClick", function()
 			M.tab = tab
 			M:Refresh()
 		end)
-		f.tabs[tab] = b
+		f.Tabs[i], f.tabOf[tab] = b, i
 		last = b
 	end
+	f.numTabs = #TABS
+	if PanelTemplates_SetNumTabs then pcall(PanelTemplates_SetNumTabs, f, #TABS) end
 
-	-- search over all characters
-	local ok, search = pcall(CreateFrame, "EditBox", nil, f, "SearchBoxTemplate")
-	if not ok then search = CreateFrame("EditBox", nil, f, "InputBoxTemplate") end
-	search:SetSize(f:GetWidth() - 34, 20)
-	search:SetPoint("TOPLEFT", 18, -86)
-	search:SetAutoFocus(false)
-	search:HookScript("OnTextChanged", function(self)
-		M.query = strtrim(self:GetText() or ""):lower()
-		M:Refresh()
-	end)
-	search:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-	search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-	if search.Instructions then search.Instructions:SetText(L.SEARCH_ALL) end
-	f.search = search
-
-	f.info = f:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-	f.info:SetPoint("TOPLEFT", 14, -112)
-	f.info:SetPoint("RIGHT", -14, 0)
-	f.info:SetJustifyH("LEFT")
-
-	local scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
-	scroll:SetPoint("TOPLEFT", 10, -130)
-	scroll:SetPoint("BOTTOMRIGHT", -30, 10)
-	local content = CreateFrame("Frame", nil, scroll)
-	content:SetSize(COLUMNS * (SIZE + GAP), 10)
-	scroll:SetScrollChild(content)
-	f.scroll, f.content = scroll, content
-	f.buttons, f.texts = {}, {}
 	f:SetScript("OnShow", function() M:Refresh() end)
 	f:Hide()
 	self.view = f
@@ -722,66 +788,61 @@ local function When(stamp)
 	return stamp and date(L.DATE_FORMAT, stamp) or nil
 end
 
--- A grid of items under a heading; returns the new y.
-local function Grid(f, y, heading, items)
-	if heading then
-		local t = NextText(f, "GameFontNormal")
-		t:SetPoint("TOPLEFT", 2, y)
-		t:SetText(heading)
-		y = y - 20
+local function Matches(link, query)
+	if query == "" then return true end
+	local name = ItemName(link)
+	return name and name:lower():find(query, 1, true) and true or false
+end
+
+-- The containers slot by slot (empty slots too), each starting on a new row; returns the new y.
+local function Containers(f, y, layout, query)
+	for n, bag in ipairs(layout or {}) do
+		if n > 1 then y = y - 8 end
+		for slot = 1, bag.size do
+			local item = bag.slots[slot]
+			local b = NextButton(f)
+			local col, row = (slot - 1) % COLUMNS, math.floor((slot - 1) / COLUMNS)
+			b:SetPoint("TOPLEFT", col * (SIZE + GAP), y - row * (SIZE + GAP))
+			SetItem(b, item and item[1], item and item[2], item and not Matches(item[1], query))
+		end
+		y = y - math.ceil(bag.size / COLUMNS) * (SIZE + GAP)
 	end
-	for i, item in ipairs(items) do
-		local b = NextButton(f)
-		local col, row = (i - 1) % COLUMNS, math.floor((i - 1) / COLUMNS)
-		b:SetPoint("TOPLEFT", col * (SIZE + GAP), y - row * (SIZE + GAP))
-		SetItem(b, item[1], item[2])
-	end
-	return y - math.ceil(#items / COLUMNS) * (SIZE + GAP) - 8
+	return y
 end
 
 local function Line(f, y, left, right)
 	local t = NextText(f)
-	t:SetPoint("TOPLEFT", 2, y)
+	t:SetPoint("TOPLEFT", 4, y)
 	t:SetText(left)
 	if right then
 		local r = NextText(f)
-		r:SetPoint("TOPRIGHT", f.content, "TOPRIGHT", -2, y)
+		r:SetPoint("TOPRIGHT", f.content, "TOPRIGHT", -4, y)
 		r:SetJustifyH("RIGHT")
 		r:SetText(right)
 	end
-	return y - 18
+	return y - 20
 end
 
-local function Search(query)
-	local results, order = {}, {}
-	local function Add(link, count, owner, place)
-		local id = ItemID(link)
-		local name = ItemName(link)
-		if not id or not name or not name:lower():find(query, 1, true) then return end
-		local r = results[id]
-		if not r then
-			r = { link = link, name = name, owners = {}, ownerOrder = {}, total = 0 }
-			results[id] = r
-			order[#order + 1] = r
-		end
-		local o = r.owners[owner]
-		if not o then
-			o = { bags = 0, bank = 0 }
-			r.owners[owner] = o
-			r.ownerOrder[#r.ownerOrder + 1] = owner
-		end
-		o[place] = o[place] + count
-		r.total = r.total + count
-	end
+-- Other characters (and the warband bank) that have something matching the search
+local function FoundElsewhere(query, shown)
+	local parts = {}
 	for _, entry in ipairs(Characters()) do
-		local label = CharName(entry.char, entry.key)
-		for _, place in ipairs({ "bags", "bank" }) do
-			for _, item in ipairs(entry.char[place] or {}) do Add(item[1], item[2] or 1, label, place) end
+		if entry.char ~= shown then
+			local count = 0
+			for _, place in ipairs({ "bags", "bank" }) do
+				for _, item in ipairs(entry.char[place] or {}) do
+					if Matches(item[1], query) then count = count + (item[2] or 1) end
+				end
+			end
+			if count > 0 then parts[#parts + 1] = ("%s (%d)"):format(CharName(entry.char, entry.key), count) end
 		end
 	end
-	for _, item in ipairs(inv.warband and inv.warband.items or {}) do Add(item[1], item[2] or 1, L.WARBAND, "bank") end
-	table.sort(order, function(a, b) return a.name < b.name end)
-	return order
+	local count = 0
+	for _, item in ipairs(inv.warband and inv.warband.items or {}) do
+		if Matches(item[1], query) then count = count + (item[2] or 1) end
+	end
+	if count > 0 then parts[#parts + 1] = ("%s (%d)"):format(L.WARBAND, count) end
+	return parts
 end
 
 function M:Refresh()
@@ -797,58 +858,48 @@ function M:Refresh()
 	end
 	local entry = self.chars[self.charIndex]
 	local char = entry and entry.char or {}
-	f.charName:SetText(entry and CharName(char, entry.key) or "")
+	local hasWarband = inv.warband and inv.warband.layout and true or false
+	if self.tab == "warband" and not hasWarband then self.tab = nil end
+	self.tab = self.tab or "bank"
+
+	Title(f, (self.tab == "warband" and L.WARBAND or L.TAB_BANK) .. " - " .. (entry and CharName(char, entry.key) or ""))
 	f.prev:SetEnabled(#self.chars > 1)
 	f.next:SetEnabled(#self.chars > 1)
 	f.forget:SetEnabled(entry and char ~= me or false)
-	self.tab = self.tab or "bank"
-	local hasWarband = inv.warband and inv.warband.items and true or false
-	for tab, b in pairs(f.tabs) do
-		if tab == self.tab then b:LockHighlight() else b:UnlockHighlight() end
-		b:SetEnabled(tab ~= "warband" or hasWarband)
+	-- the warband tab only where the client has a warband bank
+	f.Tabs[f.tabOf.warband]:SetShown(hasWarband)
+	f.Tabs[f.tabOf.gold]:ClearAllPoints()
+	f.Tabs[f.tabOf.gold]:SetPoint("LEFT", f.Tabs[hasWarband and f.tabOf.warband or f.tabOf.bags], "RIGHT", f.tabGap or 3, 0)
+	if PanelTemplates_SetTab then
+		pcall(PanelTemplates_SetTab, f, f.tabOf[self.tab])
+	else
+		for tab, i in pairs(f.tabOf) do
+			if tab == self.tab then f.Tabs[i]:LockHighlight() else f.Tabs[i]:UnlockHighlight() end
+		end
 	end
-	if self.tab == "warband" and not hasWarband then self.tab = "bank" end
+	if MoneyFrame_Update then
+		pcall(MoneyFrame_Update, f.money, self.tab == "warband" and (inv.warband.money or 0) or (char.money or 0))
+	end
+
+	local query = self.query or ""
+	if #query < 2 then query = "" end
+	local elsewhere = query ~= "" and FoundElsewhere(query, char) or {}
+	f.found:SetText(#elsewhere > 0 and L.FOUND_ALSO:format(table.concat(elsewhere, ", ")) or "")
 
 	local y = 0
-	local query = self.query or ""
-	if #query >= 2 then
-		local results = Search(query)
-		f.info:SetText(#results == 0 and L.SEARCH_NONE or L.SEARCH_RESULTS:format(#results))
-		for i, r in ipairs(results) do
-			if i > 100 then break end
-			local b = NextButton(f)
-			b:SetPoint("TOPLEFT", 0, y)
-			SetItem(b, r.link, nil)
-			local name = NextText(f)
-			name:SetPoint("TOPLEFT", SIZE + 8, y - 2)
-			name:SetText(r.link .. "  |cffffffffx" .. r.total .. "|r")
-			local parts = {}
-			for _, owner in ipairs(r.ownerOrder) do parts[#parts + 1] = owner .. ": " .. Places(r.owners[owner]) end
-			local where = NextText(f, "GameFontHighlightSmall")
-			where:SetPoint("TOPLEFT", SIZE + 8, y - 18)
-			where:SetPoint("RIGHT", f.content, "RIGHT", 0, 0)
-			where:SetText(table.concat(parts, "   "))
-			y = y - SIZE - 8
-		end
-	elseif self.tab == "bank" then
-		if char.bankTime then
+	if self.tab == "bank" then
+		if char.bankLayout then
 			f.info:SetText(L.BANK_STATE:format(When(char.bankTime)))
-			local bank, reagent = {}, {}
-			for _, item in ipairs(char.bank or {}) do
-				if item[3] == "reagent" then reagent[#reagent + 1] = item else bank[#bank + 1] = item end
-			end
-			y = Grid(f, y, nil, bank)
-			if #reagent > 0 then y = Grid(f, y, L.REAGENT_BANK, reagent) end
-			if #bank + #reagent == 0 then y = Line(f, y, L.BANK_EMPTY) end
+			y = Containers(f, y, char.bankLayout, query)
 		else
 			f.info:SetText(L.BANK_NEVER)
 		end
 	elseif self.tab == "bags" then
 		f.info:SetText(char.bagsTime and L.BAGS_STATE:format(When(char.bagsTime)) or "")
-		y = Grid(f, y, nil, char.bags or {})
+		y = Containers(f, y, char.bagsLayout, query)
 	elseif self.tab == "warband" then
 		f.info:SetText(L.BANK_STATE:format(When(inv.warband.time) or "?"))
-		y = Grid(f, y, nil, inv.warband.items or {})
+		y = Containers(f, y, inv.warband.layout, query)
 	else
 		ReadMoney()
 		local rows, total = self:GoldRows()

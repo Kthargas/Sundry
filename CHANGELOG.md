@@ -2,8 +2,8 @@
 
 ## Unreleased
 
-- **Bank view** (button in the bag window, `/sundry bank`): the bank of every character as it was the last time it was open, the bags of every character, the warband bank where the client has one, and the gold of all characters. "Forget" removes a character that no longer exists.
-- **Search over all characters** in the bank view (`/sundry search <text>`): which character has an item in the bags or in the bank.
+- **Bank view** (button in the bag window, `/sundry bank`): the bank of every character as it was the last time it was open, slot by slot like Blizzard's bank window (built from its own templates: frame, item slots, search box, tabs, money), the bags of every character, the warband bank only where the client has one, and the gold of all characters. "Forget" removes a character that no longer exists.
+- **Search** in the bank view (`/sundry search <text>`): dims what does not match, like Blizzard's search, and names the other characters that have it.
 - **Item count in the tooltip**: how many of an item each character has in the bags and in the bank, and the total.
 - **Gold of all characters** in the tooltip of the money in the bag window.
 - **Bag window**: item level on weapons and armour, in the colour of their rarity, and a gold glow on new items until the mouse was over them.
