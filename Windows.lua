@@ -17,6 +17,9 @@ local ALWAYS = {
 	"MailFrame", "OpenMailFrame", "GossipFrame", "QuestFrame", "TradeFrame", "PVEFrame", "DressUpFrame",
 	"TabardFrame", "PetStableFrame", "TaxiFrame", "ItemTextFrame", "HelpFrame", "AddonList", "LootFrame",
 	"GuildRegistrarFrame", "PetitionFrame", "LFGParentFrame", "WorldStateScoreFrame",
+	-- system windows: game menu (Esc), settings, chat settings, colour picker and the old option windows
+	"GameMenuFrame", "SettingsPanel", "ChatConfigFrame", "ColorPickerFrame", "VideoOptionsFrame",
+	"InterfaceOptionsFrame", "AudioOptionsFrame", "SoundOptionsFrame", "ReportFrame",
 }
 -- Bag windows: the combined bag and every single bag (Blizzard stacks them again each time a bag opens,
 -- so they are put back after UpdateContainerFrameAnchors). A bag Sundry docks to the combined bag
@@ -50,6 +53,8 @@ local ON_DEMAND = {
 	Blizzard_ItemUpgradeUI = { "ItemUpgradeFrame" },
 	Blizzard_BarbershopUI = { "BarberShopFrame" },
 	Blizzard_WorldMap = { "WorldMapFrame" },
+	Blizzard_Settings = { "SettingsPanel" },
+	Blizzard_Settings_Shared = { "SettingsPanel" },
 }
 
 local managed = {}       -- name -> frame

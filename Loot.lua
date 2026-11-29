@@ -228,6 +228,121 @@ local function BuyStack(button, mouse)
 end
 
 ------------------------------------------------------------------------
+-- Restock: items on this character's list are bought up to the chosen amount when a merchant sells
+-- them (reagents, ammunition, food ...). Only for gold, never for other currencies.
+------------------------------------------------------------------------
+local GetItemCount = C_Item and C_Item.GetItemCount or GetItemCount
+local restocking
+
+local function RestockList()
+	S.char.restock = type(S.char.restock) == "table" and S.char.restock or {}
+	return S.char.restock
+end
+
+local function Restock()
+	if not S:Get("loot", "restock") or restocking then return end
+	local list = RestockList()
+	if not next(list) then return end
+	local jobs = {}
+	for index = 1, GetMerchantNumItems() do
+		local id = GetMerchantItemID and GetMerchantItemID(index)
+		local want = id and list[id]
+		local costs = GetMerchantItemCostInfo and GetMerchantItemCostInfo(index) or 0
+		if want and costs == 0 then
+			local need = want - (GetItemCount(id, false) or 0)
+			if need > 0 then jobs[#jobs + 1] = { index = index, id = id, need = need } end
+		end
+	end
+	if #jobs == 0 then return end
+	restocking = { bought = {}, spent = 0 }
+	local j = 0
+	local function Step()
+		if not restocking or not (MerchantFrame and MerchantFrame:IsShown()) then restocking = nil return end
+		local job = jobs[j]
+		if not job or job.need <= 0 then
+			j = j + 1
+			job = jobs[j]
+		end
+		if not job then
+			local parts = {}
+			for _, b in ipairs(restocking.bought) do
+				local _, link = GetItemInfo(b.id)
+				parts[#parts + 1] = ("%dx %s"):format(b.count, link or b.id)
+			end
+			if #parts > 0 then S.Print(L.RESTOCKED:format(table.concat(parts, ", "), Money(restocking.spent))) end
+			restocking = nil
+			return
+		end
+		local _, price, perBuy = MerchantInfo(job.index)
+		perBuy = math.max(perBuy or 1, 1)
+		local stack = math.max(GetMerchantItemMaxStack(job.index) or 1, 1)
+		local count = math.min(job.need, stack)
+		-- items sold in bundles (20 arrows a click) are bought in whole bundles
+		count = math.max(perBuy, math.ceil(count / perBuy) * perBuy)
+		local cost = math.ceil(count / perBuy) * (price or 0)
+		if cost > GetMoney() then
+			S.Print(L.RESTOCK_NO_MONEY)
+			job.need = 0
+		else
+			BuyMerchantItem(job.index, count)
+			job.need = job.need - count
+			restocking.spent = restocking.spent + cost
+			local found
+			for _, b in ipairs(restocking.bought) do
+				if b.id == job.id then b.count = b.count + count found = true end
+			end
+			if not found then restocking.bought[#restocking.bought + 1] = { id = job.id, count = count } end
+		end
+		C_Timer.After(0.25, Step)
+	end
+	j = 1
+	Step()
+end
+
+function M:RestockCommand(rest)
+	local action, item = rest:match("^(%S*)%s*(.-)$")
+	action = (action or ""):lower()
+	local amount = tonumber(item:match("(%d+)%s*$"))
+	local itemText = amount and item:gsub("%s*%d+%s*$", "") or item
+	local id = tonumber(itemText) or tonumber(itemText:match("item:(%d+)"))
+	local list = RestockList()
+	if action == "add" and id and amount and amount > 0 then
+		list[id] = amount
+		S.Print(L.RESTOCK_ADDED:format(itemText, amount))
+	elseif action == "remove" and id then
+		list[id] = nil
+		S.Print(L.RESTOCK_REMOVED:format(itemText))
+	else
+		S.Print(L.RESTOCK_HELP)
+		if not next(list) then print("   " .. L.RESTOCK_EMPTY) end
+		for kept, count in pairs(list) do
+			local _, link = GetItemInfo(kept)
+			print(("   %s: %d"):format(link or kept, count))
+		end
+	end
+end
+
+-- Alt + right click on a merchant item puts it on the restock list (with a full stack), again takes it off.
+local function RestockClick(button, mouse)
+	if not S:Get("loot", "restock") or mouse ~= "RightButton" or not IsAltKeyDown() then return end
+	if not (MerchantFrame and MerchantFrame.selectedTab == 1) then return end
+	local index = button:GetID()
+	local id = GetMerchantItemID and GetMerchantItemID(index)
+	if not id then return end
+	local list = RestockList()
+	local _, link = GetItemInfo(id)
+	if list[id] then
+		list[id] = nil
+		S.Print(L.RESTOCK_REMOVED:format(link or id))
+	else
+		local amount = math.max(GetMerchantItemMaxStack(index) or 1, 1)
+		list[id] = amount
+		S.Print(L.RESTOCK_ADDED:format(link or id, amount))
+		Restock()
+	end
+end
+
+------------------------------------------------------------------------
 -- Quality borders on the character slots (Blizzard's own border, coloured by rarity)
 ------------------------------------------------------------------------
 local function SlotQuality(button)
@@ -250,8 +365,10 @@ function M:Init()
 	S:On("MERCHANT_SHOW", function()
 		Repair()
 		SellJunk()
+		C_Timer.After(0.5, Restock)
 	end)
-	S:On("MERCHANT_CLOSED", function() selling = nil end)
+	S:On("MERCHANT_CLOSED", function() selling, restocking = nil, nil end)
+	S.Hook("MerchantItemButton_OnModifiedClick", RestockClick)
 	HookDelete()
 	S.Hook("MerchantItemButton_OnModifiedClick", BuyStack)
 	S.Hook("PaperDollItemSlotButton_Update", SlotQuality)
