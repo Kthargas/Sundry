@@ -590,6 +590,8 @@ local function HookBagClick(button)
 	end)
 end
 
+M.ButtonPlace = ButtonPlace
+
 local function ClearOverlay(o)
 	o.level:SetText("")
 	o.glow:Hide()
@@ -839,6 +841,7 @@ local function RestockFromBank()
 			end
 		end
 	end
+	S.Debug("bank restock: %d moves planned", #moves)
 	if #moves == 0 then return end
 	-- splits first: they use the planned slots before whole stacks fill free ones
 	table.sort(moves, function(a, b) return (not a.whole) and b.whole end)
@@ -856,6 +859,8 @@ local function RestockFromBank()
 			return
 		end
 		if SlotID(move.bag, move.slot) == move.id and not GetCursorInfo() then
+			S.Debug("bank restock: %d of item %d from %d:%d%s", move.count, move.id, move.bag, move.slot,
+				move.whole and "" or (" to " .. move.toBag .. ":" .. move.toSlot))
 			if move.whole then
 				UseItem(move.bag, move.slot)
 			else

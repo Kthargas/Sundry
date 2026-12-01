@@ -270,6 +270,7 @@ local function CopyFrame()
 	scroll:SetPoint("BOTTOMRIGHT", -32, 10)
 	local box = CreateFrame("EditBox", nil, scroll)
 	box:SetMultiLine(true)
+	if box.SetMaxLetters then box:SetMaxLetters(0) end
 	box:SetAutoFocus(false)
 	box:SetFontObject(ChatFontNormal)
 	box:SetWidth(510)
@@ -397,6 +398,8 @@ local function Highlight(text, words)
 	return found, table.concat(out)
 end
 
+M.Highlight = Highlight
+
 local function IsGoldSpam(text)
 	local lower = text:lower()
 	for _, rule in ipairs(GOLD_SPAM) do
@@ -417,11 +420,11 @@ local function Decide(event, text, author, lineID)
 	local short = author and author:match("^[^-]+")
 	local own = short and short == me
 	if not own and SPAM_EVENTS[event] then
-		if S:Get("chat", "spamGold") and IsGoldSpam(text) then return true end
+		if S:Get("chat", "spamGold") and IsGoldSpam(text) then S.Debug("spam: gold advert hidden") return true end
 		if S:Get("chat", "spamFilter") and author then
 			local key = author .. "\0" .. text
 			local now = GetTime()
-			if recent[key] and now - recent[key] < 60 then return true end
+			if recent[key] and now - recent[key] < 60 then S.Debug("spam: repeat hidden") return true end
 			recent[key] = now
 		end
 	end
@@ -430,6 +433,7 @@ local function Decide(event, text, author, lineID)
 		if #words > 0 then
 			local found, colored = Highlight(text, words)
 			if found then
+				S.Debug("keyword alert in %s", event)
 				Alert()
 				return false, colored
 			end

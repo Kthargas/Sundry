@@ -31,3 +31,4 @@ Flight.lua
 Minimap.lua
 Options.lua
 Setup.lua
+SelfTest.lua

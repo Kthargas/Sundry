@@ -36,6 +36,7 @@ local function Readable(...) return S.Readable(...) end
 -- Add an entry (or add to the last one of the same kind and merchant, when it is only seconds old).
 function H.Add(kind, who, money, items)
 	if not Enabled() then return end
+	S.Debug("history: %s %s, %d items, %d copper", kind, tostring(who), #(items or {}), money or 0)
 	local list = Store()
 	local now, char = time(), S.CharKey()
 	local last = list[#list]

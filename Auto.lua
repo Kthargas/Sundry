@@ -354,6 +354,8 @@ local function Recipients()
 	return own, recent, friends
 end
 
+M.Recipients = Recipients
+
 local function RecipientMenu(owner)
 	local box = SendMailNameEditBox
 	if not box then return end
@@ -397,6 +399,7 @@ local function CreateRecipientButton()
 	end)
 	b:SetScript("OnLeave", GameTooltip_Hide)
 	M.recipientButton = b
+	S.Debug("mail: recipient button created")
 end
 
 -- What the mailbox gave: gold and items taken while it was open (Blizzard's "Open all" button too),

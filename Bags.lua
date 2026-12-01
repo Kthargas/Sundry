@@ -289,10 +289,11 @@ local function Category(info)
 	return 1
 end
 
-local function SortJunk()
-	sorting = nil
-	if not S:Get("bags", "sortJunk") or InCombatLockdown() or not next(S.db.loot.junkMark) then return end
+-- The moves that bring the junk list to the end (also used by the self test, which only looks at them)
+local function PlanJunkSort()
+	local info = {}
 	local places = SortSlots()
+	info.slots = #places
 	local cats = {}
 	for i, place in ipairs(places) do cats[i] = Category(SlotData(place.bag, place.slot)) end
 	-- the end Blizzard uses for junk: where the grey items are (the start on a reversed sort)
@@ -308,6 +309,7 @@ local function SortJunk()
 		local ok, value = pcall(C.GetSortBagsRightToLeft)
 		reversed = ok and value and true or false
 	end
+	info.reversed, info.firstGrey = reversed and true or false, firstGrey
 	if reversed then
 		local list, rcats = {}, {}
 		for i = #places, 1, -1 do list[#list + 1] = places[i] rcats[#rcats + 1] = cats[i] end
@@ -318,7 +320,8 @@ local function SortJunk()
 	-- the places in front of the grey items (or the last places), one per junk list item
 	local count = 0
 	for i = 1, #places do if cats[i] == 2 then count = count + 1 end end
-	if count == 0 then return end
+	info.junk = count
+	if count == 0 then return {}, info end
 	local stop = (firstGrey or (#places + 1)) - 1
 	local targets = {}
 	for i = stop, math.max(stop - count + 1, 1), -1 do targets[#targets + 1] = i end
@@ -356,7 +359,18 @@ local function SortJunk()
 			cats[hole], cats[last] = cats[last], nil
 		end
 	end
+	return moves, info
+end
+M.PlanJunkSort = PlanJunkSort
+
+local function SortJunk()
+	sorting = nil
+	if not S:Get("bags", "sortJunk") or InCombatLockdown() or not next(S.db.loot.junkMark) then return end
+	local moves, info = PlanJunkSort()
+	S.Debug("sort: %d slots, %d junk list items, reversed=%s, first grey=%s, %d moves", info.slots, info.junk or 0,
+		tostring(info.reversed), tostring(info.firstGrey), #moves)
 	if #moves == 0 then return end
+	local started = GetTime()
 	local n = 0
 	local function Step()
 		if InCombatLockdown() or GetCursorInfo() then return end
@@ -364,10 +378,18 @@ local function SortJunk()
 		if move and (Locked(move[1]) or Locked(move[2])) then C_Timer.After(0.05, Step) return end
 		n = n + 1
 		move = moves[n]
-		if not move then return end
+		if not move then
+			S.Debug("sort: done in %.2f s", GetTime() - started)
+			return
+		end
+		S.Debug("sort: move %d:%d -> %d:%d", move[1].bag, move[1].slot, move[2].bag, move[2].slot)
 		C.PickupContainerItem(move[1].bag, move[1].slot)
 		C.PickupContainerItem(move[2].bag, move[2].slot)
-		if GetCursorInfo() then ClearCursor() return end
+		if GetCursorInfo() then
+			S.Debug("sort: item stuck on the cursor, stopped")
+			ClearCursor()
+			return
+		end
 		C_Timer.After(0, Step)
 	end
 	Step()
@@ -376,7 +398,11 @@ end
 -- Blizzard's sort runs on the server; Sundry starts as soon as the bags were quiet for a moment.
 local lastChange = 0
 local function WaitForSort(started)
-	if GetTime() - started > 15 then sorting = nil return end
+	if GetTime() - started > 15 then
+		S.Debug("sort: bags never got quiet, gave up")
+		sorting = nil
+		return
+	end
 	if GetTime() - lastChange < 0.25 or AnyLocked(SortSlots()) then
 		C_Timer.After(0.1, function() WaitForSort(started) end)
 		return
@@ -387,6 +413,7 @@ end
 local function OnSort()
 	if sorting or not S:Get("bags", "sortJunk") then return end
 	sorting = true
+	S.Debug("sort: Blizzard's sort started")
 	lastChange = GetTime()
 	C_Timer.After(0.2, function() WaitForSort(GetTime()) end)
 end

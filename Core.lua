@@ -83,6 +83,17 @@ function S.Print(...)
 	print("|cffffd100" .. L.TITLE .. ":|r", ...)
 end
 
+-- Trace for the self test (/sundry test): the last steps of Sundry's own actions. Only written while the
+-- trace is on (/sundry debug, or always in a test build whose version ends in "-test").
+S.trace = {}
+function S.Debug(fmt, ...)
+	if not S.debugOn then return end
+	local ok, text = pcall(string.format, fmt, ...)
+	if not ok then text = tostring(fmt) end
+	table.insert(S.trace, date("%H:%M:%S") .. ("  %.1f  "):format(GetTime() % 1000) .. text)
+	if #S.trace > 400 then table.remove(S.trace, 1) end
+end
+
 -- Values the client hides (Forever / newer clients: "secret" values) must never be compared or
 -- concatenated; every feature that reads names, text or numbers checks them first.
 function S.IsSecret(v)
@@ -339,6 +350,7 @@ boot:SetScript("OnEvent", function(_, event, arg1)
 		local name = S.Kit.ProfileFor(root, char, key, S.SHARED)
 		local db = Migrate(root.profiles[name])
 		S.root, S.char, S.db = root, char, db
+		S.debugOn = root.debug or (S.version or ""):find("test", 1, true) ~= nil
 		S.Kit.Setup({
 			title = L.TITLE, icon = S.ICON, root = root, char = char, charKey = key, shared = S.SHARED,
 			version = S.version, fresh = fresh, news = L.NEWS, welcome = S.WelcomePages,
@@ -452,6 +464,7 @@ local COMMANDS = {
 	{ "inspect", L.CMD_INSPECT },
 	{ "profiles", L.CMD_PROFILES },
 	{ "setup", L.CMD_SETUP },
+	{ "test", L.CMD_TEST },
 	{ "reset", L.CMD_RESET },
 }
 
@@ -487,6 +500,12 @@ SlashCmdList.SUNDRY = function(msg)
 		S.History:Toggle(rest)
 	elseif cmd == "alert" or cmd == "keywords" then
 		S.modules.chat:KeywordCommand(rest)
+	elseif cmd == "test" then
+		S.SelfTest()
+	elseif cmd == "debug" then
+		S.root.debug = not S.root.debug
+		S.debugOn = S.root.debug or (S.version or ""):find("test", 1, true) ~= nil
+		S.Print("trace " .. (S.debugOn and "on" or "off"))
 	elseif cmd == "mute" or cmd == "unmute" then
 		S.modules.misc:MuteCommand(cmd, rest)
 	elseif cmd == "copy" then

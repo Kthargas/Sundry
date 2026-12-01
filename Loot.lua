@@ -120,12 +120,14 @@ function M:SetJunkList(which, id, on)
 	if which == "keep" then list, other = other, list end
 	list[id] = on and true or nil
 	if on then other[id] = nil end
+	S.Debug("list %s: item %d %s", which, id, on and "added" or "removed")
 	S:Apply("bags")
 	if S.RestockUI then S.RestockUI:Refresh() end
 end
 
 -- Alt + click on a bag slot (hooked in Inventory.lua): left marks junk, right the restock list
 function M:BagAltClick(bag, slot, mouse)
+	S.Debug("alt click %s on %s:%s, loot module %s", tostring(mouse), tostring(bag), tostring(slot), tostring(S:IsEnabled("loot")))
 	if not S:IsEnabled("loot") then return end
 	local info = SlotInfo(bag, slot)
 	local id = info and ItemID(info)
@@ -165,6 +167,7 @@ end
 local function SellJunk()
 	if not S:Get("loot", "sellJunk") or selling or not merchantOpen then return end
 	local list = JunkList()
+	S.Debug("junk sale: %d items found", #list)
 	if #list == 0 then return end
 	selling = { total = 0, count = 0 }
 	local i = 0
@@ -182,6 +185,7 @@ local function SellJunk()
 		-- only sell what is still in that slot: the bags may have changed since the list was made
 		local info, id = JunkAt(item.bag, item.slot)
 		if info and id == item.id and not info.isLocked then
+			S.Debug("junk sale: %d:%d item %d", item.bag, item.slot, id)
 			UseItem(item.bag, item.slot)
 			selling.total = selling.total + item.value
 			selling.count = selling.count + 1
@@ -340,6 +344,7 @@ local function Restock()
 			if need > 0 then jobs[#jobs + 1] = { index = index, id = id, need = need } end
 		end
 	end
+	S.Debug("restock: %d items to buy here", #jobs)
 	if #jobs == 0 then return end
 	restocking = { bought = {}, spent = 0 }
 	local j = 0
@@ -371,6 +376,7 @@ local function Restock()
 			S.Print(L.RESTOCK_NO_MONEY)
 			job.need = 0
 		else
+			S.Debug("restock: buy %d of item %d (merchant slot %d)", count, job.id, job.index)
 			BuyMerchantItem(job.index, count)
 			job.need = job.need - count
 			restocking.spent = restocking.spent + cost
@@ -399,6 +405,7 @@ local function CheckLow()
 			if not lowWarned[id] then
 				lowWarned[id] = true
 				local _, link = GetItemInfo(id)
+				S.Debug("restock: item %d low, %d of %d", id, have, want)
 				local text = L.RESTOCK_LOW:format(have, link or L.RESTOCK_ITEM:format(id), want)
 				S.Print(text)
 				if UIErrorsFrame then UIErrorsFrame:AddMessage(text, 1, 0.82, 0) end

@@ -13,6 +13,7 @@
 - **Recipient list in the mailbox**: a button next to the name box lists your characters on this realm, players you grouped with lately and your friends.
 - **Durability in percent** on the equipment slots of the character window (yellow below 50 %, red below 20 %).
 - **Keyword alert** in the chat (`/sundry alert`): your name and the words of your list are coloured in the channels, say, guild and group, with Blizzard's whisper sound and a blinking task bar icon. A window for the words.
+- **Self test** (`/sundry test`): checks what Sundry needs from the client, the bags, lists and windows, and shows a log to copy together with the trace of Sundry's last steps (`/sundry debug` turns the trace on).
 - **Spam filter** (off by default): hides lines the same player repeats within a minute, and gold seller adverts.
 
 ## 1.2.1 - 2026-11-29
