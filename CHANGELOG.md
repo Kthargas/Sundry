@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.3.0 - 2026-12-01
+
+- **Coin on junk**: Blizzard's small gold coin (the one its bag window shows only at a merchant) sits on everything the automatic sale would sell, in the bag window, Blizzard's bank window and Sundry's bank view. On the Bags page, on by default. On junk the coin takes the place of the item level.
+- **Own junk list**: Alt + left click on an item in the bags makes it junk, whatever its quality: it gets the coin and is sold with the grey items. On a grey item the same click keeps it (keep list). Both lists are tabs of the list window (`/sundry lists`, or the button below "Sell grey items automatically"). After Blizzard's sort button, items on the junk list go into the last slots, right in front of the grey items, one move each (switchable on the Bags page).
+- **Restock list window** (`/sundry restock`, Actions, or the button below "Restock at merchants"): drag an item from the bags or a merchant in, or add it by ID or link, change the amount in the row, remove it with the red X. "Take over" adds the list of another character. Opened at a merchant, it docks next to the merchant window. Adding an item while a merchant is open buys it at once.
+- **Alt + right click in the bags** puts an item on the restock list (again: takes it off).
+- **Restock from the bank** (switchable): when the bank opens, what the list is missing in the bags is taken from the bank first. Shift pauses it.
+- **Running low**: a note when an item of the restock list falls below a share of its amount (25 % by default, slider on the Loot & merchants page).
+- **History** (`/sundry history`, Actions): sales, purchases, repairs, trades and mail of all characters in a window with tabs, a search and "only this character". Sales at one merchant within seconds are one entry. After a trade, one line in the chat with what you gave and got. Both switchable; "Clear" on the Actions page.
+- **Junk value** of all characters (bags and bank, as last seen) in the gold tooltip and on the Gold tab of the bank view.
+- **Recipient list in the mailbox**: a button next to the name box lists your characters on this realm, players you grouped with lately and your friends.
+- **Durability in percent** on the equipment slots of the character window (yellow below 50 %, red below 20 %).
+- **Keyword alert** in the chat (`/sundry alert`): your name and the words of your list are coloured in the channels, say, guild and group, with Blizzard's whisper sound and a blinking task bar icon. A window for the words.
+- **Self test** (`/sundry test`): checks what Sundry needs from the client, the bags, lists and windows, and shows a log to copy together with the trace of Sundry's last steps (`/sundry debug` turns the trace on).
+- **Spam filter** (off by default): hides lines the same player repeats within a minute, and gold seller adverts.
+
+## 1.2.1 - 2026-11-29
+
+- **Fix: grey items are sold automatically again.** The sale checked whether Blizzard's merchant window was already shown at the very moment the merchant opened; when it was not shown yet, nothing was sold. Sundry now follows the merchant events itself and starts a moment later.
+- Grey items whose price was not in the item cache yet were skipped; they are sold too now.
+- Before each sale Sundry checks that the slot still holds the same grey item, so moving items around while selling can never sell something else.
+- An error while repairing no longer stops the sale and the restock.
+
 ## 1.2.0 - 2026-11-29
 
 - **Welcome window** on the first start: which areas Sundry takes care of, the most popular features, bank view and minimap button, in three steps. `/sundry setup` opens it again.

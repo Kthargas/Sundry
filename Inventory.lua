@@ -388,6 +388,34 @@ function M:GoldRows()
 	return rows, total
 end
 
+-- What the junk of every character is worth at a merchant (bags and bank, as last seen; the same rule as
+-- the sale and the coin). Items the client has not loaded yet count once they are.
+local function IsJunkLinkLater(link)
+	local loot = S.modules.loot
+	return loot and loot.IsJunkLink and loot:IsJunkLink(link) or false
+end
+
+function M:JunkRows()
+	local rows, total = {}, 0
+	for _, entry in ipairs(Characters()) do
+		local value = 0
+		for _, place in ipairs({ entry.char.bags, entry.char.bank }) do
+			for _, item in ipairs(place or {}) do
+				if IsJunkLinkLater(item[1]) then
+					local price = select(11, GetItemInfo(item[1])) or 0
+					value = value + price * (item[2] or 1)
+				end
+			end
+		end
+		if value > 0 then
+			rows[#rows + 1] = { CharName(entry.char, entry.key), value }
+			total = total + value
+		end
+	end
+	table.sort(rows, function(a, b) return a[2] > b[2] end)
+	return rows, total
+end
+
 local function GoldTooltip(owner)
 	if not inv or not S:Get("bags", "goldTooltip") then return end
 	ReadMoney()
@@ -402,6 +430,13 @@ local function GoldTooltip(owner)
 	local rows, total = M:GoldRows()
 	for _, row in ipairs(rows) do GameTooltip:AddDoubleLine(row[1], Money(row[2]), 1, 1, 1, 1, 1, 1) end
 	if #rows > 1 then GameTooltip:AddDoubleLine(L.COUNT_TOTAL, Money(total), 1, 0.82, 0, 1, 1, 1) end
+	local junk, junkTotal = M:JunkRows()
+	if #junk > 0 then
+		GameTooltip:AddLine(" ")
+		GameTooltip:AddLine(L.JUNK_VALUE)
+		for _, row in ipairs(junk) do GameTooltip:AddDoubleLine(row[1], Money(row[2]), 1, 1, 1, 1, 1, 1) end
+		if #junk > 1 then GameTooltip:AddDoubleLine(L.COUNT_TOTAL, Money(junkTotal), 1, 0.82, 0, 1, 1, 1) end
+	end
 	if S:Get("bags", "goldStats") then
 		GameTooltip:AddLine(" ")
 		GameTooltip:AddLine(L.GOLD_STATS)
@@ -439,7 +474,7 @@ local function HookGoldFrames()
 end
 
 ------------------------------------------------------------------------
--- Bag slots: item level on equipment and a glow on new items
+-- Bag slots: item level on equipment, a glow on new items and Blizzard's junk coin on grey items
 ------------------------------------------------------------------------
 local QUALITY_COLORS = BAG_ITEM_QUALITY_COLORS or ITEM_QUALITY_COLORS or {}
 local NO_LEVEL = { INVTYPE_BAG = true, INVTYPE_TABARD = true, INVTYPE_BODY = true, INVTYPE_QUIVER = true, INVTYPE_AMMO = true }
@@ -472,6 +507,38 @@ local function IsNew(bag, slot, link)
 	return knownReady and not known[link]
 end
 
+-- The little gold coin Blizzard shows on grey items while a merchant is open (atlas "bags-junkcoin",
+-- in the top left corner like Blizzard's JunkIcon). Sundry shows it all the time, on exactly the items
+-- the automatic sale would sell: grey, with a vendor price, not on the keep list.
+local function JunkCoin(parent, button)
+	local coin = parent:CreateTexture(nil, "OVERLAY", nil, 2)
+	if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("bags-junkcoin") then
+		coin:SetAtlas("bags-junkcoin", true)
+	else
+		coin:SetTexture("Interface\\MoneyFrame\\UI-GoldIcon")
+		coin:SetSize(13, 13)
+	end
+	local blizzard = button and button.JunkIcon
+	if blizzard and blizzard.GetPoint and blizzard:GetNumPoints() > 0 then
+		local point, _, relPoint, x, y = blizzard:GetPoint(1)
+		coin:SetPoint(point, button, relPoint, x, y)
+	else
+		coin:SetPoint("TOPLEFT", button or parent, "TOPLEFT", 1, 0)
+	end
+	coin:Hide()
+	return coin
+end
+
+local function IsJunkSlot(bag, slot)
+	local loot = S.modules.loot
+	return loot and loot.IsJunk and loot:IsJunk(bag, slot) or false
+end
+
+local function IsJunkLink(link)
+	local loot = S.modules.loot
+	return loot and loot.IsJunkLink and loot:IsJunkLink(link) or false
+end
+
 local function Overlay(button)
 	if button.sundryOverlay then return button.sundryOverlay end
 	local o = CreateFrame("Frame", nil, button)
@@ -487,6 +554,7 @@ local function Overlay(button)
 	local size = (button:GetWidth() or 37) * 1.8
 	o.glow:SetSize(size, size)
 	o.glow:Hide()
+	o.coin = JunkCoin(o, button)
 	button:HookScript("OnEnter", function(self)
 		local data = self.sundryOverlay
 		if data and data.key then
@@ -509,23 +577,48 @@ local function ButtonPlace(button)
 	return bag, slot
 end
 
+-- Alt + left click marks an item as junk (or keeps a grey one), Alt + right click puts it on the restock
+-- list (Loot.lua). Blizzard treats a click with Alt as a modified click, so the item is not used or sold.
+local function HookBagClick(button)
+	if button.sundryClick then return end
+	button.sundryClick = true
+	button:HookScript("OnClick", function(self, mouse)
+		if not IsAltKeyDown() or IsShiftKeyDown() or IsControlKeyDown() or GetCursorInfo() then return end
+		local bag, slot = ButtonPlace(self)
+		local loot = S.modules.loot
+		if bag and slot and slot > 0 and loot and loot.BagAltClick then loot:BagAltClick(bag, slot, mouse) end
+	end)
+end
+
+M.ButtonPlace = ButtonPlace
+
+local function ClearOverlay(o)
+	o.level:SetText("")
+	o.glow:Hide()
+	o.coin:Hide()
+end
+
 local function UpdateButton(button)
-	local showLevel, showNew = S:Get("bags", "itemLevel"), S:Get("bags", "newGlow")
+	HookBagClick(button)
+	local showLevel, showNew, showJunk = S:Get("bags", "itemLevel"), S:Get("bags", "newGlow"), S:Get("bags", "junkIcon")
 	local o = button.sundryOverlay
-	if not showLevel and not showNew then
-		if o then o.level:SetText("") o.glow:Hide() end
+	if not showLevel and not showNew and not showJunk then
+		if o then ClearOverlay(o) end
 		return
 	end
 	local bag, slot = ButtonPlace(button)
 	local link = bag and slot and slot > 0 and SlotItem(bag, slot)
 	if not link then
-		if o then o.level:SetText("") o.glow:Hide() o.key, o.link = nil, nil end
+		if o then ClearOverlay(o) o.key, o.link = nil, nil end
 		return
 	end
 	o = Overlay(button)
 	o.key, o.link = bag .. ":" .. slot .. ":" .. link, link
+	local junk = showJunk and IsJunkSlot(bag, slot) or false
+	o.coin:SetShown(junk)
 	local level, quality = nil, nil
-	if showLevel then level, quality = ItemLevel(bag, slot, link) end
+	-- the coin takes the corner where the item level goes; the level of a grey item tells nothing anyway
+	if showLevel and not junk then level, quality = ItemLevel(bag, slot, link) end
 	if level then
 		o.level:SetText(level)
 		local c = QUALITY_COLORS[quality]
@@ -569,8 +662,39 @@ local function UpdateFrame(frame)
 	end
 end
 
+-- Blizzard's own bank window while it is open: only the coin (item level and glow stay in the bags).
+local function BankButtonPlace(button)
+	if button.GetBankTabID and button.GetContainerSlotID then
+		local ok, bag, slot = pcall(function() return button:GetBankTabID(), button:GetContainerSlotID() end)
+		if ok then return bag, slot end
+	end
+	return ButtonPlace(button)
+end
+
+local function UpdateBankSlot(button)
+	if not button or not button.GetID then return end
+	local show = S:Get("bags", "junkIcon")
+	if not show and not button.sundryCoin then return end
+	local bag, slot = BankButtonPlace(button)
+	local junk = show and bag and slot and slot > 0 and IsJunkSlot(bag, slot) or false
+	if junk and not button.sundryCoin then button.sundryCoin = JunkCoin(button, button) end
+	if button.sundryCoin then button.sundryCoin:SetShown(junk) end
+end
+
+local function UpdateBankFrame()
+	if BankPanel and BankPanel.EnumerateValidItems and BankPanel:IsShown() then
+		for _, button in BankPanel:EnumerateValidItems() do UpdateBankSlot(button) end
+	end
+	for i = 1, NUM_BANKGENERIC_SLOTS or 28 do
+		local button = _G["BankFrameItem" .. i]
+		if not button then break end
+		if button:IsVisible() then UpdateBankSlot(button) end
+	end
+end
+
 local function UpdateAllFrames()
 	for _, frame in ipairs(ContainerFrames()) do UpdateFrame(frame) end
+	UpdateBankFrame()
 end
 
 ------------------------------------------------------------------------
@@ -637,6 +761,115 @@ local function DepositReagents()
 		end
 		if SlotItem(bag, slot) then UseItem(bag, slot) end
 		C_Timer.After(0.1, Step)
+	end
+	Step()
+end
+
+------------------------------------------------------------------------
+-- Restock from the bank: when the bank opens, what the restock list is missing in the bags is taken from
+-- the bank first (optional, Shift pauses it). The moves are planned once: part stacks are split onto an
+-- own stack of the item in the bags or onto a free slot, whole stacks go over with a right click.
+------------------------------------------------------------------------
+local GetItemCount = C_Item and C_Item.GetItemCount or GetItemCount
+
+local function SlotID(bag, slot)
+	if C and C.GetContainerItemID then return C.GetContainerItemID(bag, slot) end
+	return ItemID((SlotItem(bag, slot)))
+end
+
+local function PickupSlot(bag, slot)
+	if C and C.PickupContainerItem then C.PickupContainerItem(bag, slot) else PickupContainerItem(bag, slot) end
+end
+
+local function SplitSlot(bag, slot, count)
+	if C and C.SplitContainerItem then C.SplitContainerItem(bag, slot, count) else SplitContainerItem(bag, slot, count) end
+end
+
+-- A place in the bags for count more of the item: an own stack with room, else an empty slot.
+local function BagTarget(id, count, taken)
+	local maxStack = tonumber((select(8, GetItemInfo(id)))) or 1
+	local empty
+	for _, entry in ipairs(BagIDs()) do
+		if entry.id ~= BagIndex.Keyring and entry.id ~= KEYRING_CONTAINER then
+			for slot = 1, NumSlots(entry.id) do
+				local key = entry.id .. ":" .. slot
+				if not taken[key] then
+					local link, have = SlotItem(entry.id, slot)
+					if link and ItemID(link) == id and have + count <= maxStack then
+						return entry.id, slot, key
+					elseif not link and not empty then
+						empty = { entry.id, slot, key }
+					end
+				end
+			end
+		end
+	end
+	if empty then return empty[1], empty[2], empty[3] end
+end
+
+local function RestockFromBank()
+	if not S:Get("loot", "restock") or not S.db.loot.restockBank or IsShiftKeyDown() then return end
+	local list = S.modules.loot and S.modules.loot:RestockList()
+	if not list or not next(list) then return end
+	local moves, taken, got = {}, {}, {}
+	for id, want in pairs(list) do
+		local need = want - (GetItemCount(id, false) or 0)
+		if need > 0 then
+			for _, entry in ipairs(BankIDs()) do
+				for slot = 1, NumSlots(entry.id) do
+					if need <= 0 then break end
+					local link, count = SlotItem(entry.id, slot)
+					if link and ItemID(link) == id then
+						local take = math.min(count, need)
+						local move = { bag = entry.id, slot = slot, id = id, count = take, whole = take == count }
+						if not move.whole then
+							local tb, ts, key = BagTarget(id, take, taken)
+							if tb then
+								taken[key] = true
+								move.toBag, move.toSlot = tb, ts
+							else
+								move = nil
+							end
+						end
+						if move then
+							moves[#moves + 1] = move
+							need = need - take
+							got[id] = (got[id] or 0) + take
+						end
+					end
+				end
+			end
+		end
+	end
+	S.Debug("bank restock: %d moves planned", #moves)
+	if #moves == 0 then return end
+	-- splits first: they use the planned slots before whole stacks fill free ones
+	table.sort(moves, function(a, b) return (not a.whole) and b.whole end)
+	local i = 0
+	local function Step()
+		i = i + 1
+		local move = moves[i]
+		if not move or not bankOpen then
+			local parts = {}
+			for id, count in pairs(got) do
+				local _, link = GetItemInfo(id)
+				parts[#parts + 1] = ("%dx %s"):format(count, link or id)
+			end
+			if i > 1 then S.Print(L.RESTOCK_FROM_BANK:format(table.concat(parts, ", "))) end
+			return
+		end
+		if SlotID(move.bag, move.slot) == move.id and not GetCursorInfo() then
+			S.Debug("bank restock: %d of item %d from %d:%d%s", move.count, move.id, move.bag, move.slot,
+				move.whole and "" or (" to " .. move.toBag .. ":" .. move.toSlot))
+			if move.whole then
+				UseItem(move.bag, move.slot)
+			else
+				SplitSlot(move.bag, move.slot, move.count)
+				PickupSlot(move.toBag, move.toSlot)
+				if GetCursorInfo() then ClearCursor() end
+			end
+		end
+		C_Timer.After(0.2, Step)
 	end
 	Step()
 end
@@ -712,6 +945,8 @@ local function SetItem(b, link, count, dim)
 		if c then b.IconBorder:SetVertexColor(c.r, c.g, c.b) b.IconBorder:Show() else b.IconBorder:Hide() end
 	end
 	if SetItemButtonDesaturated then SetItemButtonDesaturated(b, dim and true or false) end
+	if not b.sundryCoin then b.sundryCoin = JunkCoin(b, b) end
+	b.sundryCoin:SetShown(link and S:Get("bags", "junkIcon") and IsJunkLink(link) or false)
 	b:SetAlpha(dim and 0.35 or 1)
 	b:Show()
 end
@@ -1007,6 +1242,16 @@ function M:Refresh()
 			y = y - 4
 			y = Line(f, y, "|cffffd100" .. L.COUNT_TOTAL .. "|r", Money(total))
 		end
+		local junk, junkTotal = self:JunkRows()
+		if #junk > 0 then
+			y = y - 12
+			y = Line(f, y, "|cffffd100" .. L.JUNK_VALUE .. "|r", "")
+			for _, row in ipairs(junk) do y = Line(f, y, row[1], Money(row[2])) end
+			if #junk > 1 then
+				y = y - 4
+				y = Line(f, y, "|cffffd100" .. L.COUNT_TOTAL .. "|r", Money(junkTotal))
+			end
+		end
 		if S:Get("bags", "goldStats") then
 			y = y - 12
 			y = Line(f, y, "|cffffd100" .. L.GOLD_STATS .. "|r", "")
@@ -1078,6 +1323,7 @@ function M:Init()
 		Queue("bank", ScanBank)
 		ScanMoney()
 		C_Timer.After(0.3, DepositReagents)
+		C_Timer.After(0.6, RestockFromBank)
 	end)
 	S:On("BANKFRAME_CLOSED", function() bankOpen = nil end)
 	for _, event in ipairs({ "PLAYERBANKSLOTS_CHANGED", "PLAYERREAGENTBANKSLOTS_CHANGED", "PLAYERBANKBAGSLOTS_CHANGED", "PLAYER_ACCOUNT_BANK_TAB_SLOTS_CHANGED" }) do
@@ -1111,6 +1357,11 @@ function M:Init()
 		frame:HookScript("OnShow", function(self) C_Timer.After(0, function() UpdateFrame(self) end) end)
 	end
 	S.Hook("ContainerFrame_Update", UpdateFrame)
+	S.Hook("BankFrameItemButton_Update", UpdateBankSlot)
+	if BankPanel then
+		S.Hook(BankPanel, "RefreshAllItemsForSelectedTab", UpdateBankFrame)
+		S.Hook(BankPanel, "GenerateItemSlotsForSelectedTab", UpdateBankFrame)
+	end
 	HookGoldFrames()
 end
 

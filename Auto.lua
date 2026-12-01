@@ -292,6 +292,116 @@ local function CreateMailButton()
 	M.mailButton = b
 end
 
+-- Recipients: a button next to the name box lists your characters on this realm, players you were in a
+-- group with lately and your friends; a click fills in the name.
+local RECENT_MAX = 30
+
+local function RememberGroup()
+	if not IsInGroup() then return end
+	local realm = GetRealmName()
+	S.root.recentPlayers = S.root.recentPlayers or {}
+	local list = S.root.recentPlayers[realm] or {}
+	S.root.recentPlayers[realm] = list
+	local prefix = IsInRaid() and "raid" or "party"
+	local count = IsInRaid() and GetNumGroupMembers() or GetNumSubgroupMembers()
+	local now = time()
+	for i = 1, count do
+		local unit = prefix .. i
+		if UnitExists(unit) and UnitIsPlayer(unit) and not UnitIsUnit(unit, "player") then
+			local name, server = UnitName(unit)
+			local _, class = UnitClass(unit)
+			if name and S.Readable(name, server, class) and name ~= UNKNOWNOBJECT then
+				if server and server ~= "" and server ~= realm then name = name .. "-" .. server end
+				list[name] = { class = class, time = now }
+			end
+		end
+	end
+	-- keep the most recent ones
+	local names = {}
+	for name, entry in pairs(list) do names[#names + 1] = { name, entry.time or 0 } end
+	if #names > RECENT_MAX then
+		table.sort(names, function(a, b) return a[2] > b[2] end)
+		for i = RECENT_MAX + 1, #names do list[names[i][1]] = nil end
+	end
+end
+
+local function Recipients()
+	local own, recent, friends = {}, {}, {}
+	local realm, me = GetRealmName(), UnitName("player")
+	local inv = S.root.inventory and S.root.inventory.chars or {}
+	for _, char in pairs(inv) do
+		if char.realm == realm and char.name and char.name ~= me then own[#own + 1] = { char.name, char.class } end
+	end
+	table.sort(own, function(a, b) return a[1] < b[1] end)
+	local list = S.root.recentPlayers and S.root.recentPlayers[realm] or {}
+	for name, entry in pairs(list) do recent[#recent + 1] = { name, entry.class, entry.time or 0 } end
+	table.sort(recent, function(a, b) return a[3] > b[3] end)
+	if C_FriendList and C_FriendList.GetNumFriends then
+		for i = 1, C_FriendList.GetNumFriends() or 0 do
+			local info = C_FriendList.GetFriendInfoByIndex(i)
+			if info and info.name and S.Readable(info.name) then
+				local class
+				if info.className and LOCALIZED_CLASS_NAMES_MALE then
+					for token, localized in pairs(LOCALIZED_CLASS_NAMES_MALE) do
+						if localized == info.className then class = token end
+					end
+				end
+				friends[#friends + 1] = { info.name, class }
+			end
+		end
+		table.sort(friends, function(a, b) return a[1] < b[1] end)
+	end
+	return own, recent, friends
+end
+
+M.Recipients = Recipients
+
+local function RecipientMenu(owner)
+	local box = SendMailNameEditBox
+	if not box then return end
+	local function Entries(list)
+		local entries = {}
+		for _, entry in ipairs(list) do
+			local name = entry[1]
+			entries[#entries + 1] = { text = S.ClassName(name, entry[2]), func = function()
+				box:SetText(name)
+				if SendMailSubjectEditBox then SendMailSubjectEditBox:SetFocus() end
+			end }
+		end
+		return entries
+	end
+	local own, recent, friends = Recipients()
+	if #own + #recent + #friends == 0 then
+		S.Print(L.MAIL_TO_NONE)
+		return
+	end
+	S.Menu(owner, {
+		{ title = L.MAIL_TO_OWN, entries = Entries(own) },
+		{ title = L.MAIL_TO_RECENT, entries = Entries(recent) },
+		{ title = L.MAIL_TO_FRIENDS, entries = Entries(friends) },
+	})
+end
+
+local function CreateRecipientButton()
+	if M.recipientButton or not SendMailNameEditBox then return end
+	local b = CreateFrame("Button", nil, SendMailNameEditBox:GetParent() or SendMailNameEditBox)
+	b:SetSize(24, 24)
+	b:SetPoint("LEFT", SendMailNameEditBox, "RIGHT", 2, 0)
+	b:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
+	b:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Down")
+	b:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+	b:SetScript("OnClick", function(self) RecipientMenu(self) end)
+	b:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip_SetTitle(GameTooltip, L.MAIL_TO)
+		GameTooltip:AddLine(L.MAIL_TO_TT, 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	b:SetScript("OnLeave", GameTooltip_Hide)
+	M.recipientButton = b
+	S.Debug("mail: recipient button created")
+end
+
 -- What the mailbox gave: gold and items taken while it was open (Blizzard's "Open all" button too),
 -- one line in chat when it closes.
 local mailGot
@@ -390,8 +500,10 @@ function M:Init()
 	S:On("PETITION_SHOW", OnPetition)
 	S:On("PARTY_INVITE_REQUEST", OnPartyInvite)
 	S:On("RESURRECT_REQUEST", OnResurrect)
+	S:On("GROUP_ROSTER_UPDATE", RememberGroup)
 	S:On("MAIL_SHOW", function()
 		CreateMailButton()
+		CreateRecipientButton()
 		WatchMail()
 		local money = GetMoney()
 		mailGot = { money = S.IsSecret(money) and 0 or money, gold = 0, items = 0 }
@@ -408,5 +520,6 @@ end
 
 function M:Apply()
 	if self.mailButton then self.mailButton:SetShown(S:Get("auto", "openMail") and true or false) end
+	if self.recipientButton then self.recipientButton:SetShown(S:Get("auto", "mailRecipients") and true or false) end
 	if self.trainerButton then self.trainerButton:SetShown(S:Get("auto", "trainAll") and true or false) end
 end

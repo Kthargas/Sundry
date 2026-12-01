@@ -270,6 +270,7 @@ local function CopyFrame()
 	scroll:SetPoint("BOTTOMRIGHT", -32, 10)
 	local box = CreateFrame("EditBox", nil, scroll)
 	box:SetMultiLine(true)
+	if box.SetMaxLetters then box:SetMaxLetters(0) end
 	box:SetAutoFocus(false)
 	box:SetFontObject(ChatFontNormal)
 	box:SetWidth(510)
@@ -337,8 +338,277 @@ local function ApplyCopy()
 end
 
 ------------------------------------------------------------------------
+-- Keyword alert: your name or a word of your list in a chat line is coloured, with a sound and a blink
+-- of the game's icon in the task bar. Spam filter: the same line of the same player again within a minute
+-- and gold seller adverts are hidden. A line is shown in several chat windows and runs the filters once per
+-- window, so every decision is kept per line ID.
+------------------------------------------------------------------------
+local ALERT_EVENTS = {
+	"CHAT_MSG_CHANNEL", "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_GUILD", "CHAT_MSG_OFFICER",
+	"CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER",
+	"CHAT_MSG_INSTANCE_CHAT", "CHAT_MSG_INSTANCE_CHAT_LEADER", "CHAT_MSG_COMMUNITIES_CHANNEL",
+}
+local SPAM_EVENTS = { CHAT_MSG_CHANNEL = true, CHAT_MSG_SAY = true, CHAT_MSG_YELL = true }
+local HIGHLIGHT = "|cffff7f00%s|r"
+local GOLD_SPAM = {
+	{ "gold", "www" }, { "gold", "%.com" }, { "gold", "dot com" }, { "gold", "%.net" }, { "gold", "cheap" },
+	{ "gold", "delivery" }, { "power ?level", "www" }, { "power ?level", "%.com" },
+}
+
+local decided = {}      -- [lineID] = { hide, text } for the other chat windows of the same line
+local recent = {}       -- [author .. text] = time of the last time it was shown
+local lastSound = 0
+
+local function Literal(word)
+	-- a case-insensitive Lua pattern for the word, magic characters escaped
+	return (word:gsub("(%W)", "%%%1"):gsub("%a", function(c) return "[" .. c:lower() .. c:upper() .. "]" end))
+end
+
+local function Keywords()
+	local words = {}
+	for _, word in ipairs(S.db.chat.keywords) do
+		if word ~= "" then words[#words + 1] = word end
+	end
+	if S.db.chat.alertName then
+		local name = UnitName("player")
+		if name and S.Readable(name) then words[#words + 1] = name end
+	end
+	return words
+end
+
+-- Colour the words in the plain parts of the line; links (items, players ...) stay as they are.
+local function Highlight(text, words)
+	local found = false
+	local out, pos = {}, 1
+	while pos <= #text do
+		local s, e = text:find("|H.-|h.-|h", pos)
+		local plain = text:sub(pos, (s or #text + 1) - 1)
+		for _, word in ipairs(words) do
+			local pattern = Literal(word)
+			if plain:find(pattern) then
+				found = true
+				plain = plain:gsub(pattern, function(m) return HIGHLIGHT:format(m) end)
+			end
+		end
+		out[#out + 1] = plain
+		if not s then break end
+		out[#out + 1] = text:sub(s, e)
+		pos = e + 1
+	end
+	return found, table.concat(out)
+end
+
+M.Highlight = Highlight
+
+local function IsGoldSpam(text)
+	local lower = text:lower()
+	for _, rule in ipairs(GOLD_SPAM) do
+		if lower:find(rule[1]) and lower:find(rule[2]) then return true end
+	end
+	return false
+end
+
+local function Alert()
+	if not S.db.chat.alertSound or GetTime() - lastSound < 3 then return end
+	lastSound = GetTime()
+	PlaySound(SOUNDKIT.TELL_MESSAGE or 3081, "Master")
+	if FlashClientIcon then FlashClientIcon() end
+end
+
+local function Decide(event, text, author, lineID)
+	local me = UnitName("player")
+	local short = author and author:match("^[^-]+")
+	local own = short and short == me
+	if not own and SPAM_EVENTS[event] then
+		if S:Get("chat", "spamGold") and IsGoldSpam(text) then S.Debug("spam: gold advert hidden") return true end
+		if S:Get("chat", "spamFilter") and author then
+			local key = author .. "\0" .. text
+			local now = GetTime()
+			if recent[key] and now - recent[key] < 60 then S.Debug("spam: repeat hidden") return true end
+			recent[key] = now
+		end
+	end
+	if S:Get("chat", "keywordAlert") and not own then
+		local words = Keywords()
+		if #words > 0 then
+			local found, colored = Highlight(text, words)
+			if found then
+				S.Debug("keyword alert in %s", event)
+				Alert()
+				return false, colored
+			end
+		end
+	end
+	return false
+end
+
+local function AlertFilter(_, event, message, author, ...)
+	if type(message) ~= "string" or S.IsSecret(message) or S.IsSecret(author) then return false end
+	if not (S:Get("chat", "keywordAlert") or S:Get("chat", "spamFilter") or S:Get("chat", "spamGold")) then return false end
+	local lineID = select(9, ...)
+	local cached = lineID and not S.IsSecret(lineID) and decided[lineID]
+	if not cached then
+		local hide, text = Decide(event, message, author, lineID)
+		cached = { hide = hide, text = text }
+		if lineID and not S.IsSecret(lineID) then decided[lineID] = cached end
+	end
+	if cached.hide then return true end
+	if cached.text then return false, cached.text, author, ... end
+	return false
+end
+
+-- forget old decisions now and then
+C_Timer.NewTicker(120, function()
+	wipe(decided)
+	local now = GetTime()
+	for key, at in pairs(recent) do
+		if now - at > 60 then recent[key] = nil end
+	end
+end)
+
+-- The keyword window: Blizzard's ButtonFrameTemplate (Kit.Window), a scroll list of the words with the red
+-- X, a box to add one and the two switches.
+function M:CreateKeywords()
+	local f = S.Kit.Window("Keywords", L.KEYWORDS_TITLE, 340, 420)
+	self.keywords = f
+	local intro = f:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+	intro:SetPoint("TOPLEFT", f, "TOPLEFT", 64, -30)
+	intro:SetPoint("BOTTOMRIGHT", f.Inset, "TOPRIGHT", -4, 4)
+	intro:SetJustifyH("LEFT")
+	intro:SetJustifyV("MIDDLE")
+	intro:SetText(L.KEYWORDS_INTRO)
+
+	local scrollBox = CreateFrame("Frame", nil, f, "WowScrollBoxList")
+	scrollBox:SetPoint("TOPLEFT", f.Inset, "TOPLEFT", 4, -4)
+	scrollBox:SetPoint("BOTTOMRIGHT", f.Inset, "BOTTOMRIGHT", -20, 98)
+	local scrollBar = CreateFrame("EventFrame", nil, f, "MinimalScrollBar")
+	scrollBar:SetPoint("TOPLEFT", scrollBox, "TOPRIGHT", 6, 0)
+	scrollBar:SetPoint("BOTTOMLEFT", scrollBox, "BOTTOMRIGHT", 6, 0)
+	local view = CreateScrollBoxListLinearView()
+	view:SetElementExtent(24)
+	view:SetElementInitializer("Button", function(row, entry)
+		if not row.text then
+			row:SetHeight(24)
+			local hl = row:CreateTexture(nil, "HIGHLIGHT")
+			hl:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+			hl:SetBlendMode("ADD")
+			hl:SetAlpha(0.5)
+			hl:SetAllPoints()
+			row.text = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+			row.text:SetPoint("LEFT", 10, 0)
+			row.text:SetPoint("RIGHT", -34, 0)
+			row.text:SetJustifyH("LEFT")
+			row.remove = CreateFrame("Button", nil, row)
+			row.remove:SetSize(18, 18)
+			row.remove:SetPoint("RIGHT", -6, 0)
+			row.remove:SetNormalTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Up")
+			row.remove:SetPushedTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Down")
+			row.remove:SetHighlightTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Highlight", "ADD")
+			row.remove:SetScript("OnClick", function(self)
+				PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
+				table.remove(S.db.chat.keywords, self:GetParent().index)
+				M:RefreshKeywords()
+			end)
+		end
+		row.index = entry.index
+		row.text:SetText(HIGHLIGHT:format(entry.word))
+	end)
+	ScrollUtil.InitScrollBoxListWithScrollBar(scrollBox, scrollBar, view)
+	f.scrollBox = scrollBox
+	f.empty = f:CreateFontString(nil, "ARTWORK", "GameFontDisable")
+	f.empty:SetPoint("TOPLEFT", scrollBox, "TOPLEFT", 20, -30)
+	f.empty:SetPoint("RIGHT", scrollBox, "RIGHT", -4, 0)
+	f.empty:SetText(L.KEYWORDS_EMPTY)
+
+	local box = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
+	box:SetSize(190, 20)
+	box:SetAutoFocus(false)
+	box:SetMaxLetters(40)
+	box:SetPoint("BOTTOMLEFT", f.Inset, "BOTTOMLEFT", 18, 66)
+	box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+	local add = S.Kit.Button(f, L.RESTOCK_ADD, 90)
+	add:SetPoint("LEFT", box, "RIGHT", 8, 0)
+	local function Add()
+		local word = strtrim(box:GetText() or "")
+		box:SetText("")
+		box:ClearFocus()
+		if word == "" then return end
+		for _, have in ipairs(S.db.chat.keywords) do
+			if have:lower() == word:lower() then return end
+		end
+		table.insert(S.db.chat.keywords, word)
+		PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+		M:RefreshKeywords()
+	end
+	add:SetScript("OnClick", Add)
+	box:SetScript("OnEnterPressed", Add)
+
+	local function Check(field, text, y)
+		local check = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+		check:SetSize(24, 24)
+		check:SetPoint("BOTTOMLEFT", f.Inset, "BOTTOMLEFT", 10, y)
+		local label = check.Text or check.text or check:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+		label:SetFontObject("GameFontNormalSmall")
+		label:ClearAllPoints()
+		label:SetPoint("LEFT", check, "RIGHT", 2, 1)
+		label:SetText(text)
+		check:SetScript("OnClick", function(self)
+			S.db.chat[field] = self:GetChecked() and true or false
+			PlaySound(S.db.chat[field] and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
+			if S.modules.options and S.modules.options.Refresh then S.modules.options:Refresh() end
+		end)
+		check.field = field
+		return check
+	end
+	f.checks = {
+		Check("alertName", L.KEYWORD_NAME, 34),
+		Check("alertSound", L.KEYWORD_SOUND, 8),
+	}
+	local main = Check("keywordAlert", L.KEYWORD_ALERT, 0)
+	main:ClearAllPoints()
+	main:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 6, 1)
+	f.checks[#f.checks + 1] = main
+	f:HookScript("OnShow", function() M:RefreshKeywords() end)
+end
+
+function M:RefreshKeywords()
+	local f = self.keywords
+	if not f or not f:IsShown() then return end
+	local entries = {}
+	for i, word in ipairs(S.db.chat.keywords) do entries[#entries + 1] = { index = i, word = word } end
+	f.scrollBox:SetDataProvider(CreateDataProvider(entries), ScrollBoxConstants and ScrollBoxConstants.RetainScrollPosition)
+	f.empty:SetShown(#entries == 0)
+	for _, check in ipairs(f.checks) do check:SetChecked(S.db.chat[check.field] and true or false) end
+end
+
+function M:ShowKeywords()
+	if not self.keywords then self:CreateKeywords() end
+	self.keywords:Show()
+	self.keywords:Raise()
+end
+
+function M:KeywordCommand(rest)
+	local action, word = rest:match("^(%S*)%s*(.-)$")
+	action = (action or ""):lower()
+	word = strtrim(word or "")
+	if action == "add" and word ~= "" then
+		table.insert(S.db.chat.keywords, word)
+		S.Print(L.KEYWORD_ADDED:format(word))
+	elseif action == "remove" and word ~= "" then
+		for i = #S.db.chat.keywords, 1, -1 do
+			if S.db.chat.keywords[i]:lower() == word:lower() then table.remove(S.db.chat.keywords, i) end
+		end
+		S.Print(L.KEYWORD_REMOVED:format(word))
+	else
+		self:ShowKeywords()
+	end
+	self:RefreshKeywords()
+end
+
+------------------------------------------------------------------------
 function M:Init()
 	for _, event in ipairs(URL_EVENTS) do AddFilter(event, UrlFilter) end
+	for _, event in ipairs(ALERT_EVENTS) do AddFilter(event, AlertFilter) end
 	S.Hook("SetItemRef", OnLink)
 	S.Hook("FCF_OpenTemporaryWindow", function() M:Apply() end)
 end

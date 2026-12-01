@@ -66,6 +66,15 @@ local function DependsOn(child, parent, predicate)
 	end
 end
 
+-- A button row on a settings page (where the client has them); returns its initializer or nil.
+local function ButtonRow(layout, name, text, onClick, tooltip)
+	if not CreateSettingsButtonInitializer then return nil end
+	local ok, init = pcall(CreateSettingsButtonInitializer, name, text, onClick, tooltip, true)
+	if not ok or not init then return nil end
+	layout:AddInitializer(init)
+	return init
+end
+
 local function Percent(value) return L.PERCENT:format(math.floor(value * 100 + 0.5)) end
 local function PercentOff(value)
 	if value <= 0 then return L.OFF end
@@ -135,10 +144,13 @@ function O:BuildLoot(category, layout)
 	Dep(self:Checkbox(category, "loot", "fastLoot", L.FAST_LOOT, L.FAST_LOOT_TT))
 	Dep(self:Checkbox(category, "loot", "bindConfirm", L.BIND_CONFIRM, L.BIND_CONFIRM_TT))
 	Dep(self:Checkbox(category, "loot", "qualityBorders", L.QUALITY_BORDERS, L.QUALITY_BORDERS_TT))
+	Dep(self:Checkbox(category, "loot", "durabilitySlots", L.DURABILITY_SLOTS, L.DURABILITY_SLOTS_TT))
 
 	Header(layout, L.SECTION_MERCHANT)
 	local junk = Dep(self:Checkbox(category, "loot", "sellJunk", L.SELL_JUNK, L.SELL_JUNK_TT))
 	Dep(self:Checkbox(category, "loot", "junkSummary", L.JUNK_SUMMARY), junk, function() return S.db.loot.sellJunk end)
+	Dep(ButtonRow(layout, L.JUNK_LISTS, L.OPEN_BTN, function() S.RestockUI:Show("junk") end, L.JUNK_LISTS_TT), junk,
+		function() return S.db.loot.sellJunk end)
 	local repair = Dep(self:Checkbox(category, "loot", "repair", L.REPAIR, L.REPAIR_TT))
 	Dep(self:Checkbox(category, "loot", "repairGuild", L.REPAIR_GUILD, L.REPAIR_GUILD_TT), repair,
 		function() return S.db.loot.repair end)
@@ -146,8 +158,18 @@ function O:BuildLoot(category, layout)
 	local stack = Dep(self:Checkbox(category, "loot", "stackBuy", L.STACK_BUY, L.STACK_BUY_TT))
 	Dep(self:Slider(category, "loot", "stackConfirm", L.STACK_CONFIRM, L.STACK_CONFIRM_TT, 0, 100, 5, Gold), stack,
 		function() return S.db.loot.stackBuy end)
-	Dep(self:Checkbox(category, "loot", "restock", L.RESTOCK, L.RESTOCK_TT))
+	local restock = Dep(self:Checkbox(category, "loot", "restock", L.RESTOCK, L.RESTOCK_TT))
+	local function Restocking() return S.db.loot.restock end
+	Dep(ButtonRow(layout, L.RESTOCK_LIST, L.OPEN_BTN, function() S.RestockUI:Show("restock") end, L.RESTOCK_LIST_TT), restock, Restocking)
+	Dep(self:Checkbox(category, "loot", "restockBank", L.RESTOCK_BANK, L.RESTOCK_BANK_TT), restock, Restocking)
+	Dep(self:Slider(category, "loot", "restockWarn", L.RESTOCK_WARN, L.RESTOCK_WARN_TT, 0, 75, 5, PercentOff), restock, Restocking)
 	Dep(self:Checkbox(category, "loot", "deleteText", L.DELETE_TEXT, L.DELETE_TEXT_TT))
+
+	Header(layout, L.SECTION_HISTORY)
+	local history = Dep(self:Checkbox(category, "loot", "history", L.HISTORY_OPT, L.HISTORY_OPT_TT))
+	Dep(self:Checkbox(category, "loot", "tradeReport", L.TRADE_REPORT_OPT, L.TRADE_REPORT_OPT_TT))
+	Dep(ButtonRow(layout, L.HISTORY_TITLE, L.OPEN_BTN, function() S.History:Show() end, L.HISTORY_OPT_TT), history,
+		function() return S.db.loot.history end)
 end
 
 function O:BuildWindows(category, layout)
@@ -170,6 +192,8 @@ function O:BuildBags(category, layout)
 	Dep(self:Checkbox(category, "bags", "reagentDock", L.REAGENT_DOCK, L.REAGENT_DOCK_TT))
 	Dep(self:Checkbox(category, "bags", "itemLevel", L.ITEM_LEVEL, L.ITEM_LEVEL_TT))
 	Dep(self:Checkbox(category, "bags", "newGlow", L.NEW_GLOW, L.NEW_GLOW_TT))
+	Dep(self:Checkbox(category, "bags", "junkIcon", L.JUNK_ICON, L.JUNK_ICON_TT))
+	Dep(self:Checkbox(category, "bags", "sortJunk", L.SORT_JUNK, L.SORT_JUNK_TT))
 
 	Header(layout, L.SECTION_BANK)
 	Dep(self:Checkbox(category, "bags", "bankButton", L.BANK_BUTTON, L.BANK_BUTTON_OPT_TT))
@@ -262,6 +286,14 @@ function O:BuildChat(category, layout)
 	Dep(self:Checkbox(category, "chat", "hideButtons", L.HIDE_BUTTONS, L.HIDE_BUTTONS_TT))
 	Dep(self:Checkbox(category, "chat", "copy", L.COPY_BUTTON, L.COPY_BUTTON_TT))
 	Dep(self:Slider(category, "chat", "lines", L.LINES, L.LINES_TT, 128, 1024, 128))
+	Header(layout, L.SECTION_KEYWORDS)
+	local alert = Dep(self:Checkbox(category, "chat", "keywordAlert", L.KEYWORD_ALERT, L.KEYWORD_ALERT_TT))
+	local function Alerting() return S.db.chat.keywordAlert end
+	Dep(ButtonRow(layout, L.KEYWORDS_TITLE, L.OPEN_BTN, function() S.modules.chat:ShowKeywords() end, L.KEYWORD_ALERT_TT), alert, Alerting)
+	Dep(self:Checkbox(category, "chat", "alertName", L.KEYWORD_NAME, nil), alert, Alerting)
+	Dep(self:Checkbox(category, "chat", "alertSound", L.KEYWORD_SOUND, L.KEYWORD_SOUND_TT), alert, Alerting)
+	Dep(self:Checkbox(category, "chat", "spamFilter", L.SPAM_FILTER, L.SPAM_FILTER_TT))
+	Dep(self:Checkbox(category, "chat", "spamGold", L.SPAM_GOLD, L.SPAM_GOLD_TT))
 	Header(layout, L.SECTION_ERRORS)
 	Dep(self:Dropdown(category, "chat", "errors", L.ERRORS, L.ERRORS_TT, {
 		{ "OFF", L.ERRORS_OFF }, { "COMBAT", L.ERRORS_COMBAT }, { "ALWAYS", L.ERRORS_ALWAYS }, { "ALL", L.ERRORS_ALL },
@@ -285,6 +317,7 @@ function O:BuildAuto(category, layout)
 	Dep(self:Checkbox(category, "auto", "gossip", L.AUTO_GOSSIP, L.AUTO_GOSSIP_TT))
 	Dep(self:Checkbox(category, "auto", "openMail", L.AUTO_MAIL, L.AUTO_MAIL_TT))
 	Dep(self:Checkbox(category, "auto", "mailSummary", L.MAIL_SUMMARY, L.MAIL_SUMMARY_TT))
+	Dep(self:Checkbox(category, "auto", "mailRecipients", L.MAIL_TO_OPT, L.MAIL_TO_TT))
 	Dep(self:Checkbox(category, "auto", "trainAll", L.AUTO_TRAINER, L.AUTO_TRAINER_TT))
 	Header(layout, L.SECTION_PLAYERS)
 	Dep(self:Checkbox(category, "auto", "declineDuels", L.AUTO_DUELS, nil))
@@ -358,6 +391,11 @@ function O:CreateActionsPanel()
 		return button
 	end
 
+	Section(L.PAGE_LOOT)
+	Row(L.RESTOCK_LIST, L.OPEN_BTN, L.RESTOCK_LIST_TT, function() S.RestockUI:Show("restock") end)
+	Row(L.JUNK_LISTS, L.OPEN_BTN, L.JUNK_LISTS_TT, function() S.RestockUI:Show("junk") end)
+	Row(L.HISTORY_TITLE, L.OPEN_BTN, L.HISTORY_OPT_TT, function() S.History:Show() end)
+	Row(L.HISTORY_CLEAR, L.CLEAR_BTN, L.HISTORY_CLEAR_TT, function() StaticPopup_Show("SUNDRY_CLEAR_HISTORY") end)
 	Section(L.PAGE_BAGS)
 	Row(L.BANK_VIEW, L.OPEN_BTN, L.BANK_VIEW_TT, function() S.modules.inventory:Toggle() end)
 	Section(L.PAGE_WINDOWS)
@@ -369,6 +407,7 @@ function O:CreateActionsPanel()
 	end)
 	Row(L.FLIGHT_EXPORT, L.OPEN_BTN, L.FLIGHT_EXPORT_TT, function() S.modules.flight:Export() end)
 	Section(L.PAGE_CHAT)
+	Row(L.KEYWORDS_TITLE, L.OPEN_BTN, L.KEYWORD_ALERT_TT, function() S.modules.chat:ShowKeywords() end)
 	Row(L.COPY_TITLE, L.OPEN_BTN, L.COPY_ACTION_TT, function() S.modules.chat:ShowCopy(DEFAULT_CHAT_FRAME) end)
 	Row(L.CLEAR_HISTORY, L.CLEAR_BTN, L.CLEAR_HISTORY_TT, function()
 		wipe(S.char.chatHistory)
