@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1 - 2026-12-01
+
+- **Lists and History buttons in the bag window**, next to the bank button: they open the list window (restock, junk, keep) and the history. Each one can be switched off on the Bags page.
+
 ## 1.3.0 - 2026-12-01
 
 - **Coin on junk**: Blizzard's small gold coin (the one its bag window shows only at a merchant) sits on everything the automatic sale would sell, in the bag window, Blizzard's bank window and Sundry's bank view. On the Bags page, on by default. On junk the coin takes the place of the item level.

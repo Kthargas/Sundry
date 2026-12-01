@@ -30,7 +30,7 @@ local defaults = {
 	},
 	bags = {
 		fillTop = true, reagentDock = true, itemLevel = true, newGlow = true, junkIcon = true, sortJunk = true,
-		bankButton = true, tooltipCount = true, countMail = true, countEquipped = true, goldTooltip = true, goldStats = true, reagentDeposit = false,
+		bankButton = true, listsButton = true, historyButton = true, tooltipCount = true, countMail = true, countEquipped = true, goldTooltip = true, goldStats = true, reagentDeposit = false,
 		bagFrame = true, bagFade = false, bagAlpha = 0, bagCollapse = true,
 		bagDirection = "BLIZZARD",
 	},

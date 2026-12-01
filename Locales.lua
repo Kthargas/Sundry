@@ -327,6 +327,7 @@ L.WELCOME_MINIMAP_TT = "Click: options. Mundi can collect it into its button win
 L.WELCOME_OPTIONS = "Open the options"
 L.WELCOME_OPTIONS_TT = "All features, one page per area."
 L.NEWS = {
+	"Lists and History buttons in the bag window, next to the bank button.",
 	"Coin on junk: Blizzard's small gold coin marks what the automatic sale sells, in the bags, the bank and the bank view.",
 	"Own junk list: Alt + left click in the bags marks any item as junk (or keeps a grey one). Junk and keep list in a window.",
 	"Restock list window: drag items in, set amounts, take over another character's list; Alt + right click in the bags adds items.",
@@ -349,6 +350,13 @@ L.NEW_GLOW = "Glow on new items"
 L.NEW_GLOW_TT = "New items in the bag window get a gold glow until the mouse was over them."
 L.BANK_BUTTON = "Bank button in the bag window"
 L.BANK_BUTTON_OPT_TT = "A small button next to the close button of the bag window opens the bank view."
+L.LISTS_BUTTON = "Lists button in the bag window"
+L.LISTS_BUTTON_OPT_TT = "A small button next to the bank button opens the restock, junk and keep lists."
+L.LISTS_BUTTON_TITLE = "Lists"
+L.LISTS_BUTTON_TT = "Restock list, junk list and keep list (/sundry lists)."
+L.HISTORY_BUTTON = "History button in the bag window"
+L.HISTORY_BUTTON_OPT_TT = "A small button next to the lists button opens the history."
+L.HISTORY_BUTTON_TT = "What you sold, bought, repaired, traded and sent or took by mail (/sundry history)."
 L.TOOLTIP_COUNT = "Item count of all characters in the tooltip"
 L.TOOLTIP_COUNT_TT = "Shows how many of an item each of your characters has in the bags and in the bank (as seen the last time the bank was open)."
 L.GOLD_TOOLTIP = "Gold of all characters"
@@ -818,6 +826,7 @@ if GetLocale() == "deDE" then
 	L.WELCOME_OPTIONS = "Optionen öffnen"
 	L.WELCOME_OPTIONS_TT = "Alle Funktionen, eine Seite pro Bereich."
 	L.NEWS = {
+		"Listen- und Verlauf-Button im Taschenfenster, neben dem Bank-Button.",
 		"Münze auf Junk: Blizzards kleine Goldmünze zeigt, was der automatische Verkauf verkauft, in den Taschen, der Bank und der Bankansicht.",
 		"Eigene Junk-Liste: Alt + Linksklick in der Tasche macht jeden Gegenstand zu Junk (oder behält einen grauen). Junk- und Behalten-Liste in einem Fenster.",
 		"Fenster für die Nachkaufliste: Gegenstände hineinziehen, Mengen einstellen, Liste eines anderen Charakters übernehmen; Alt + Rechtsklick in der Tasche nimmt auf.",
@@ -839,6 +848,13 @@ if GetLocale() == "deDE" then
 	L.NEW_GLOW_TT = "Neue Gegenstände im Taschenfenster leuchten golden, bis die Maus einmal darüber war."
 	L.BANK_BUTTON = "Bank-Button im Taschenfenster"
 	L.BANK_BUTTON_OPT_TT = "Ein kleiner Button neben dem Schließen-Button des Taschenfensters öffnet die Bankansicht."
+	L.LISTS_BUTTON = "Listen-Button im Taschenfenster"
+	L.LISTS_BUTTON_OPT_TT = "Ein kleiner Button neben dem Bank-Button öffnet die Nachkauf-, Junk- und Behalten-Liste."
+	L.LISTS_BUTTON_TITLE = "Listen"
+	L.LISTS_BUTTON_TT = "Nachkaufliste, Junk-Liste und Behalten-Liste (/sundry lists)."
+	L.HISTORY_BUTTON = "Verlauf-Button im Taschenfenster"
+	L.HISTORY_BUTTON_OPT_TT = "Ein kleiner Button neben dem Listen-Button öffnet den Verlauf."
+	L.HISTORY_BUTTON_TT = "Was du verkauft, gekauft, repariert, gehandelt und per Post verschickt oder genommen hast (/sundry history)."
 	L.TOOLTIP_COUNT = "Anzahl aller Charaktere im Tooltip"
 	L.TOOLTIP_COUNT_TT = "Zeigt, wie viele von einem Gegenstand jeder deiner Charaktere in den Taschen und in der Bank hat (Bank: Stand beim letzten Öffnen)."
 	L.GOLD_TOOLTIP = "Gold aller Charaktere"
