@@ -29,7 +29,7 @@ local defaults = {
 		move = true, modifier = "NONE", remember = "ACCOUNT", scale = true, clamp = true,
 	},
 	bags = {
-		fillTop = true, reagentDock = true, itemLevel = true, newGlow = true, junkIcon = true,
+		fillTop = true, reagentDock = true, itemLevel = true, newGlow = true, junkIcon = true, sortJunk = true,
 		bankButton = true, tooltipCount = true, countMail = true, countEquipped = true, goldTooltip = true, goldStats = true, reagentDeposit = false,
 		bagFrame = true, bagFade = false, bagAlpha = 0, bagCollapse = true,
 		bagDirection = "BLIZZARD",

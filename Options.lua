@@ -193,6 +193,7 @@ function O:BuildBags(category, layout)
 	Dep(self:Checkbox(category, "bags", "itemLevel", L.ITEM_LEVEL, L.ITEM_LEVEL_TT))
 	Dep(self:Checkbox(category, "bags", "newGlow", L.NEW_GLOW, L.NEW_GLOW_TT))
 	Dep(self:Checkbox(category, "bags", "junkIcon", L.JUNK_ICON, L.JUNK_ICON_TT))
+	Dep(self:Checkbox(category, "bags", "sortJunk", L.SORT_JUNK, L.SORT_JUNK_TT))
 
 	Header(layout, L.SECTION_BANK)
 	Dep(self:Checkbox(category, "bags", "bankButton", L.BANK_BUTTON, L.BANK_BUTTON_OPT_TT))

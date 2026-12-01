@@ -229,6 +229,135 @@ local function QueueSync()
 end
 local OnCombinedShow, OnCombinedHide = QueueSync, QueueSync
 
+------------------------------------------------------------------------
+-- Sorting: Blizzard's sort puts grey items at the end. Items on Sundry's junk list (any quality) join them
+-- once Blizzard is done: they are moved behind the other items, in front of the grey ones, by swapping
+-- slots. Items with the same ID are never swapped onto each other (they would stack), and the order of
+-- everything else stays as Blizzard sorted it.
+------------------------------------------------------------------------
+local C = C_Container
+local sorting
+
+local function SlotData(bag, slot)
+	local info = C and C.GetContainerItemInfo and C.GetContainerItemInfo(bag, slot)
+	if not info or not info.itemID or S.IsSecret(info.itemID) then return nil end
+	return info
+end
+
+local function SortExcluded(bag)
+	if not C then return false end
+	if bag == 0 and C.GetBackpackAutosortDisabled then
+		local ok, off = pcall(C.GetBackpackAutosortDisabled)
+		return ok and off
+	end
+	if C.GetBagSlotFlag and Enum and Enum.BagSlotFlags and Enum.BagSlotFlags.DisableAutoSort then
+		local ok, off = pcall(C.GetBagSlotFlag, bag, Enum.BagSlotFlags.DisableAutoSort)
+		return ok and off
+	end
+	return false
+end
+
+-- The slots Blizzard's sort fills, in its order (the reagent bag is sorted on its own and left out)
+local function SortSlots()
+	local list = {}
+	for bag = 0, NUM_BAG_SLOTS or 4 do
+		if not SortExcluded(bag) then
+			local n = C and C.GetContainerNumSlots and C.GetContainerNumSlots(bag) or 0
+			for slot = 1, n do list[#list + 1] = { bag = bag, slot = slot } end
+		end
+	end
+	return list
+end
+
+local function AnyLocked()
+	for _, place in ipairs(SortSlots()) do
+		local info = SlotData(place.bag, place.slot)
+		if info and info.isLocked then return true end
+	end
+	return false
+end
+
+local function Category(info)
+	if S.db.loot.junkMark[info.itemID] and not info.hasNoValue then return 2 end
+	if info.quality == 0 then return 3 end
+	return 1
+end
+
+local function SortJunk()
+	sorting = nil
+	if not S:Get("bags", "sortJunk") or InCombatLockdown() or not next(S.db.loot.junkMark) then return end
+	local places = SortSlots()
+	-- Blizzard puts the grey items at the end of its order; on a reversed sort they are at the start
+	local items = {}
+	for _, place in ipairs(places) do
+		local info = SlotData(place.bag, place.slot)
+		if info then items[#items + 1] = { place = place, id = info.itemID, cat = Category(info) } end
+	end
+	local firstGrey, lastNormal
+	for i, item in ipairs(items) do
+		if item.cat == 3 and not firstGrey then firstGrey = i end
+		if item.cat == 1 then lastNormal = i end
+	end
+	if firstGrey and lastNormal and firstGrey < lastNormal then
+		local reversed = {}
+		for i = #items, 1, -1 do reversed[#reversed + 1] = items[i] end
+		items = reversed
+	end
+	-- wanted: the other items as they are, then the junk list, then grey items (by category, stable)
+	local want = {}
+	for cat = 1, 3 do
+		for _, item in ipairs(items) do
+			if item.cat == cat then want[#want + 1] = item.id end
+		end
+	end
+	local current = {}
+	for i, item in ipairs(items) do current[i] = item.id end
+	local swaps = {}
+	for i = 1, #want do
+		if current[i] ~= want[i] then
+			for j = i + 1, #current do
+				if current[j] == want[i] then
+					swaps[#swaps + 1] = { items[i].place, items[j].place }
+					current[i], current[j] = current[j], current[i]
+					break
+				end
+			end
+		end
+	end
+	if #swaps == 0 then return end
+	local n = 0
+	local function Step()
+		if InCombatLockdown() or GetCursorInfo() then return end
+		if AnyLocked() then C_Timer.After(0.1, Step) return end
+		n = n + 1
+		local swap = swaps[n]
+		if not swap then return end
+		C.PickupContainerItem(swap[1].bag, swap[1].slot)
+		C.PickupContainerItem(swap[2].bag, swap[2].slot)
+		if GetCursorInfo() then ClearCursor() return end
+		C_Timer.After(0.05, Step)
+	end
+	Step()
+end
+
+-- Blizzard's sort runs on the server; Sundry waits until the bags were quiet for a moment.
+local lastChange = 0
+local function WaitForSort(started)
+	if GetTime() - started > 15 then sorting = nil return end
+	if GetTime() - lastChange < 0.6 or AnyLocked() then
+		C_Timer.After(0.3, function() WaitForSort(started) end)
+		return
+	end
+	SortJunk()
+end
+
+local function OnSort()
+	if sorting or not S:Get("bags", "sortJunk") then return end
+	sorting = true
+	lastChange = GetTime()
+	C_Timer.After(0.5, function() WaitForSort(GetTime()) end)
+end
+
 local hooked = {}
 local function HookFrame(frame)
 	if not frame or hooked[frame] then return end
@@ -247,6 +376,9 @@ function M:Init()
 		ContainerFrameCombinedBags:HookScript("OnHide", OnCombinedHide)
 	end
 	S.Hook("UpdateContainerFrameAnchors", Arrange)
+	if C and C.SortBags then S.Hook(C, "SortBags", OnSort) end
+	S.Hook("SortBags", OnSort)
+	S:On("BAG_UPDATE", function() lastChange = GetTime() end)
 end
 
 function M:Apply()

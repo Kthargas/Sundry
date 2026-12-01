@@ -468,6 +468,8 @@ L.SPAM_FILTER_TT = "Hides a line in the channels, say and yell when the same pla
 L.SPAM_GOLD = "Hide gold seller adverts"
 L.SPAM_GOLD_TT = "Hides lines in the channels, say and yell that advertise gold or power levelling with a web address."
 L.JUNK_ICON = "Coin on grey items"
+L.SORT_JUNK = "Sort the junk list to the back"
+L.SORT_JUNK_TT = "After Blizzard's sort button, the items on your junk list are moved to the back with the grey items (in front of them). Everything else stays where Blizzard sorted it."
 L.JUNK_ICON_TT = "Blizzard's small gold coin on junk in the bags, the bank and the bank view: exactly the items the automatic sale sells (grey items and the junk list, not the keep list)."
 L.MAIL_SUMMARY = "Report what the mail brought"
 L.MAIL_SUMMARY_TT = "When you close the mailbox, one line in chat with the gold and the number of items you took, also with Blizzard's \"Open all\" button."
@@ -955,6 +957,8 @@ if GetLocale() == "deDE" then
 	L.SPAM_GOLD = "Goldverkäufer-Werbung ausblenden"
 	L.SPAM_GOLD_TT = "Blendet Zeilen in den Kanälen, Sagen und Schreien aus, die mit einer Webadresse für Gold oder Powerleveling werben."
 
+	L.SORT_JUNK = "Junk-Liste nach hinten sortieren"
+	L.SORT_JUNK_TT = "Nach Blizzards Sortierknopf werden die Gegenstände deiner Junk-Liste zu den grauen Gegenständen nach hinten gestellt (direkt davor). Alles andere bleibt, wie Blizzard es sortiert hat."
 	L.JUNK_ICON = "Münze auf grauen Gegenständen"
 	L.JUNK_ICON_TT = "Blizzards kleine Goldmünze auf Junk in den Taschen, der Bank und der Bankansicht: genau die Gegenstände, die der automatische Verkauf verkauft (graue Gegenstände und die Junk-Liste, nicht die Behalten-Liste)."
 	L.MAIL_SUMMARY = "Melden, was die Post gebracht hat"
