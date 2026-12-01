@@ -698,38 +698,63 @@ local function UpdateAllFrames()
 end
 
 ------------------------------------------------------------------------
--- Button in the bag window that opens the bank view
+-- Small buttons in the bag window, next to the close button: bank view, lists, history
 ------------------------------------------------------------------------
-local function BankButton(frame)
-	if frame.sundryBank then return frame.sundryBank end
+local TITLE_BUTTONS = {
+	{ key = "sundryBank", setting = "bankButton", icon = "Interface\\Icons\\INV_Box_02",
+		title = function() return L.BANK_VIEW end, text = function() return L.BANK_BUTTON_TT end,
+		click = function() M:Toggle() end },
+	{ key = "sundryLists", setting = "listsButton", icon = "Interface\\Icons\\INV_Scroll_03",
+		title = function() return L.LISTS_BUTTON_TITLE end, text = function() return L.LISTS_BUTTON_TT end,
+		click = function() if S.RestockUI then S.RestockUI:Toggle() end end },
+	{ key = "sundryHistory", setting = "historyButton", icon = "Interface\\Icons\\INV_Misc_Book_09",
+		title = function() return L.HISTORY_TITLE end, text = function() return L.HISTORY_BUTTON_TT end,
+		click = function() if S.History then S.History:Toggle() end end },
+}
+
+local function TitleButton(frame, def)
+	if frame[def.key] then return frame[def.key] end
+	local close = frame.CloseButton or (frame:GetName() and _G[frame:GetName() .. "CloseButton"])
 	local b = CreateFrame("Button", nil, frame)
 	b:SetSize(18, 18)
-	local close = frame.CloseButton or (frame:GetName() and _G[frame:GetName() .. "CloseButton"])
-	if close then
-		b:SetPoint("RIGHT", close, "LEFT", -2, 0)
-	else
-		b:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -28, -4)
-	end
 	b:SetFrameLevel((close and close:GetFrameLevel() or frame:GetFrameLevel()) + 1)
-	b:SetNormalTexture("Interface\\Icons\\INV_Box_02")
+	b:SetNormalTexture(def.icon)
 	b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-	b:SetScript("OnClick", function() M:Toggle() end)
+	b:SetScript("OnClick", def.click)
 	b:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip_SetTitle(GameTooltip, L.BANK_VIEW)
-		GameTooltip:AddLine(L.BANK_BUTTON_TT, 1, 1, 1, true)
+		GameTooltip_SetTitle(GameTooltip, def.title())
+		GameTooltip:AddLine(def.text(), 1, 1, 1, true)
 		GameTooltip:Show()
 	end)
 	b:SetScript("OnLeave", GameTooltip_Hide)
-	frame.sundryBank = b
+	frame[def.key] = b
 	return b
 end
 
+-- the shown buttons in a row from the close button to the left, without gaps
 local function ApplyBankButtons()
-	local on = S:Get("bags", "bankButton")
 	for _, frame in ipairs({ ContainerFrameCombinedBags, _G.ContainerFrame1 }) do
 		if frame then
-			if on then BankButton(frame):Show() elseif frame.sundryBank then frame.sundryBank:Hide() end
+			local close = frame.CloseButton or (frame:GetName() and _G[frame:GetName() .. "CloseButton"])
+			local prev
+			for _, def in ipairs(TITLE_BUTTONS) do
+				if S:Get("bags", def.setting) then
+					local b = TitleButton(frame, def)
+					b:ClearAllPoints()
+					if prev then
+						b:SetPoint("RIGHT", prev, "LEFT", -2, 0)
+					elseif close then
+						b:SetPoint("RIGHT", close, "LEFT", -2, 0)
+					else
+						b:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -28, -4)
+					end
+					b:Show()
+					prev = b
+				elseif frame[def.key] then
+					frame[def.key]:Hide()
+				end
+			end
 		end
 	end
 end

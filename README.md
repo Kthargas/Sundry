@@ -51,6 +51,7 @@ everything that acts on its own (automation) starts off.
 - **Reagent bag in the bag window**, as its own area below the combined bag, opening and closing with it.
 - **Bag bar** without its outer frame, in a direction you choose, fading until mouseover, and an arrow next to
   the backpack that **folds the bag slots and the key ring away**.
+- **Buttons in the bag window** next to the close button: bank view, lists and history, each one switchable.
 - **Bank view** (button in the bag window or `/sundry bank`): the bank of every character as it was the last
   time it was open, their bags, the warband bank (where there is one) and the gold of all characters, with a
   **search over all characters**.

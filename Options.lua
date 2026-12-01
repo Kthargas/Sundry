@@ -197,6 +197,8 @@ function O:BuildBags(category, layout)
 
 	Header(layout, L.SECTION_BANK)
 	Dep(self:Checkbox(category, "bags", "bankButton", L.BANK_BUTTON, L.BANK_BUTTON_OPT_TT))
+	Dep(self:Checkbox(category, "bags", "listsButton", L.LISTS_BUTTON, L.LISTS_BUTTON_OPT_TT))
+	Dep(self:Checkbox(category, "bags", "historyButton", L.HISTORY_BUTTON, L.HISTORY_BUTTON_OPT_TT))
 	Dep(self:Checkbox(category, "bags", "tooltipCount", L.TOOLTIP_COUNT, L.TOOLTIP_COUNT_TT))
 	Dep(self:Checkbox(category, "bags", "countMail", L.COUNT_MAIL_OPT, L.COUNT_MAIL_OPT_TT))
 	Dep(self:Checkbox(category, "bags", "countEquipped", L.COUNT_EQUIPPED_OPT, L.COUNT_EQUIPPED_OPT_TT))

@@ -15,6 +15,7 @@
 - **Keyword alert** in the chat (`/sundry alert`): your name and the words of your list are coloured in the channels, say, guild and group, with Blizzard's whisper sound and a blinking task bar icon. A window for the words.
 - **Self test** (`/sundry test`): checks what Sundry needs from the client, the bags, lists and windows, and shows a log to copy together with the trace of Sundry's last steps (`/sundry debug` turns the trace on).
 - **Spam filter** (off by default): hides lines the same player repeats within a minute, and gold seller adverts.
+- **Lists and History buttons in the bag window**, next to the bank button: they open the list window (restock, junk, keep) and the history. Each one can be switched off on the Bags page.
 
 ## 1.2.1 - 2026-11-29
 
