@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0 - 2026-12-01
+
+- **Coin on grey items**: Blizzard's small gold coin (the one its bag window shows only at a merchant) sits on every grey item that the automatic sale would sell, in the bag window, Blizzard's bank window and Sundry's bank view. Items on the keep list (`/sundry junk add`) get no coin. On the Bags page, on by default. On grey items the coin takes the place of the item level.
+- **Restock list window** (`/sundry restock`, Actions > Restock list, or the button below "Restock at merchants"): a Blizzard style window with the items of this character's list, their amount and how many are in the bags. Drag an item from the bags or from a merchant onto the slot (or onto the list), or type an ID / shift click a link into the box and press Add. The amount is changed right in the row; 0 or the red X takes the item off. The restock switch is in the window too. Opened at a merchant, it docks next to the merchant window.
+- Adding an item while a merchant is open buys it at once.
+- `/sundry restock list` prints the list in the chat as before.
+
 ## 1.2.1 - 2026-11-29
 
 - **Fix: grey items are sold automatically again.** The sale checked whether Blizzard's merchant window was already shown at the very moment the merchant opened; when it was not shown yet, nothing was sold. Sundry now follows the merchant events itself and starts a moment later.

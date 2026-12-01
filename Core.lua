@@ -28,7 +28,7 @@ local defaults = {
 		move = true, modifier = "NONE", remember = "ACCOUNT", scale = true, clamp = true,
 	},
 	bags = {
-		fillTop = true, reagentDock = true, itemLevel = true, newGlow = true,
+		fillTop = true, reagentDock = true, itemLevel = true, newGlow = true, junkIcon = true,
 		bankButton = true, tooltipCount = true, countMail = true, countEquipped = true, goldTooltip = true, goldStats = true, reagentDeposit = false,
 		bagFrame = true, bagFade = false, bagAlpha = 0, bagCollapse = true,
 		bagDirection = "BLIZZARD",
@@ -396,7 +396,7 @@ local COMMANDS = {
 	{ "search <text>", L.CMD_SEARCH },
 	{ "windows reset", L.CMD_WINDOWS_RESET },
 	{ "junk add | remove <item>", L.CMD_JUNK },
-	{ "restock add <item> <count> | remove <item>", L.CMD_RESTOCK },
+	{ "restock [add <item> <count> | remove <item> | list]", L.CMD_RESTOCK },
 	{ "mute | unmute <sound id>", L.CMD_MUTE },
 	{ "copy", L.CMD_COPY },
 	{ "flights", L.CMD_FLIGHTS },

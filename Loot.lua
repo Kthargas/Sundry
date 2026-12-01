@@ -71,6 +71,20 @@ local function JunkAt(bag, slot)
 	return info, id
 end
 
+-- Shared with the bag slots (coin icon): the same rule as the sale, so the coin shows exactly what is sold.
+function M:IsJunk(bag, slot)
+	return JunkAt(bag, slot) ~= nil
+end
+
+-- Same rule for an item that is only known by its link (the saved bank in the bank view)
+function M:IsJunkLink(link)
+	if not link then return false end
+	local _, _, quality, _, _, _, _, _, _, _, price = GetItemInfo(link)
+	if quality ~= 0 or not price or price <= 0 then return false end
+	local id = tonumber(link:match("item:(%d+)"))
+	return id ~= nil and not S.db.loot.junkKeep[id]
+end
+
 local function JunkList()
 	local list = {}
 	for bag = BACKPACK, LAST_BAG do
@@ -124,9 +138,11 @@ function M:JunkCommand(rest)
 	if action == "add" and id then
 		keep[id] = true
 		S.Print(L.JUNK_KEEP_ADDED:format(item))
+		S:Apply("bags")
 	elseif action == "remove" and id then
 		keep[id] = nil
 		S.Print(L.JUNK_KEEP_REMOVED:format(item))
+		S:Apply("bags")
 	else
 		S.Print(L.JUNK_HELP)
 		for kept in pairs(keep) do
@@ -311,6 +327,18 @@ local function Restock()
 	Step()
 end
 
+-- The list for the restock window and the commands. amount nil or 0 takes the item off the list.
+function M:RestockList()
+	return RestockList()
+end
+
+function M:SetRestock(id, amount)
+	local list = RestockList()
+	list[id] = (amount and amount > 0) and math.floor(amount) or nil
+	if S.RestockUI then S.RestockUI:Refresh() end
+	if list[id] and merchantOpen then C_Timer.After(0.1, Restock) end
+end
+
 function M:RestockCommand(rest)
 	local action, item = rest:match("^(%S*)%s*(.-)$")
 	action = (action or ""):lower()
@@ -319,11 +347,13 @@ function M:RestockCommand(rest)
 	local id = tonumber(itemText) or tonumber(itemText:match("item:(%d+)"))
 	local list = RestockList()
 	if action == "add" and id and amount and amount > 0 then
-		list[id] = amount
+		self:SetRestock(id, amount)
 		S.Print(L.RESTOCK_ADDED:format(itemText, amount))
 	elseif action == "remove" and id then
-		list[id] = nil
+		self:SetRestock(id, nil)
 		S.Print(L.RESTOCK_REMOVED:format(itemText))
+	elseif action == "" and S.RestockUI then
+		S.RestockUI:Toggle()
 	else
 		S.Print(L.RESTOCK_HELP)
 		if not next(list) then print("   " .. L.RESTOCK_EMPTY) end
@@ -344,13 +374,12 @@ local function RestockClick(button, mouse)
 	local list = RestockList()
 	local _, link = GetItemInfo(id)
 	if list[id] then
-		list[id] = nil
+		M:SetRestock(id, nil)
 		S.Print(L.RESTOCK_REMOVED:format(link or id))
 	else
 		local amount = math.max(GetMerchantItemMaxStack(index) or 1, 1)
-		list[id] = amount
+		M:SetRestock(id, amount)
 		S.Print(L.RESTOCK_ADDED:format(link or id, amount))
-		Restock()
 	end
 end
 

@@ -327,15 +327,10 @@ L.WELCOME_MINIMAP_TT = "Click: options. Mundi can collect it into its button win
 L.WELCOME_OPTIONS = "Open the options"
 L.WELCOME_OPTIONS_TT = "All features, one page per area."
 L.NEWS = {
+	"Coin on grey items: Blizzard's small gold coin marks the grey items the automatic sale sells, in the bags, the bank and the bank view (Bags page).",
+	"Restock list window: drag items in from the bags or a merchant, or add them by link or ID, set the amount, remove them (/sundry restock, Actions or the Loot & merchants page).",
+	"The restock list buys at once when you add an item while a merchant is open.",
 	"Fix: grey items are sold automatically again when a merchant opens.",
-	"Named profiles: switch at once without a reload, copy, delete, export and import them (Actions > Profiles).",
-	"A welcome window on the first start; /sundry setup opens it again.",
-	"Item counts in the tooltip include the mailbox and equipped items (each can be switched off).",
-	"When another addon does the same job (Bagnon, Bartender, ElvUI, Prat and others), Sundry turns its matching part off once and says so in chat.",
-	"Restock list: items are bought up to an amount at merchants (Alt + right click on a merchant item).",
-	"Gold statistics: this session, today and the last 7 days, in the gold tooltip.",
-	"System windows like the game menu (Esc) and the settings can be moved.",
-	"The Actions page scrolls.",
 }
 L.CMD_RL = "reload the UI"
 L.INSPECT_NONE = "There is no clickable frame under the mouse."
@@ -361,14 +356,30 @@ L.GOLD_SESSION = "This session"
 L.GOLD_TODAY = "Today"
 L.GOLD_WEEK = "Last 7 days"
 L.RESTOCK = "Restock at merchants"
-L.RESTOCK_TT = "Buys the items on this character's restock list up to the chosen amount when a merchant sells them (gold only). Alt + right click on a merchant item adds it with a full stack (again: removes it). Amounts: /sundry restock add <item> <count>."
+L.RESTOCK_TT = "Buys the items on this character's restock list up to the chosen amount when a merchant sells them (gold only). Alt + right click on a merchant item adds it with a full stack (again: removes it). Amounts and more items: the restock list (Actions, or /sundry restock)."
 L.RESTOCKED = "Restocked: %s for %s."
 L.RESTOCK_NO_MONEY = "Not enough gold to restock."
 L.RESTOCK_ADDED = "Restocks %s up to %d."
 L.RESTOCK_REMOVED = "No longer restocks %s."
 L.RESTOCK_HELP = "Restock list of this character (/sundry restock add <item link or ID> <count> | remove <item>, or Alt + right click at the merchant):"
 L.RESTOCK_EMPTY = "(empty)"
-L.CMD_RESTOCK = "items bought up to an amount at merchants"
+L.CMD_RESTOCK = "the restock list (without arguments: opens its window)"
+L.RESTOCK_LIST = "Restock list"
+L.RESTOCK_LIST_TT = "The window with this character's restock list: add items by dragging them in or by link or ID, set the amount, remove them."
+L.RESTOCK_INTRO = "Bought up to the amount at every merchant that sells them (gold only)."
+L.RESTOCK_DROP = "Drag an item here"
+L.RESTOCK_DROP_HINT = "From the bags or from a merchant. Or shift click an item into the box below."
+L.RESTOCK_ITEM_HINT = "Item link or ID"
+L.RESTOCK_ADD = "Add"
+L.RESTOCK_HAVE = "In the bags: %d"
+L.RESTOCK_AMOUNT_TT = "Buys up to this amount. 0 takes the item off the list."
+L.RESTOCK_REMOVE = "Remove"
+L.RESTOCK_UNKNOWN = "Unknown item: %s"
+L.RESTOCK_ITEM = "Item %d"
+L.RESTOCK_EMPTY_LIST = "No items yet.\n\nDrag an item into the slot below, or Alt + right click an item at a merchant."
+L.RESTOCK_OFF = "Restocking is switched off (Loot & merchants)."
+L.JUNK_ICON = "Coin on grey items"
+L.JUNK_ICON_TT = "Blizzard's small gold coin on grey items in the bags, the bank and the bank view: exactly the items the automatic sale sells (items on the keep list get none)."
 L.MAIL_SUMMARY = "Report what the mail brought"
 L.MAIL_SUMMARY_TT = "When you close the mailbox, one line in chat with the gold and the number of items you took, also with Blizzard's \"Open all\" button."
 L.MAIL_GOT_BOTH = "From the mail: %s and %d items."
@@ -715,15 +726,10 @@ if GetLocale() == "deDE" then
 	L.WELCOME_OPTIONS = "Optionen öffnen"
 	L.WELCOME_OPTIONS_TT = "Alle Funktionen, eine Seite pro Bereich."
 	L.NEWS = {
+		"Münze auf grauen Gegenständen: Blizzards kleine Goldmünze zeigt die grauen Gegenstände, die der automatische Verkauf verkauft, in den Taschen, der Bank und der Bankansicht (Seite Taschen).",
+		"Fenster für die Nachkaufliste: Gegenstände aus den Taschen oder vom Händler hineinziehen oder per Link oder ID hinzufügen, Menge einstellen, entfernen (/sundry restock, Aktionen oder Seite Beute & Händler).",
+		"Die Nachkaufliste kauft sofort, wenn du einen Gegenstand hinzufügst, während ein Händler offen ist.",
 		"Behoben: graue Gegenstände werden beim Händler wieder automatisch verkauft.",
-		"Profile mit Namen: sofort wechseln ohne Neuladen, kopieren, löschen, exportieren und importieren (Aktionen > Profile).",
-		"Ein Willkommensfenster beim ersten Start; /sundry setup öffnet es erneut.",
-		"Die Anzahl im Tooltip zählt jetzt auch Briefkasten und angelegte Gegenstände (beides abschaltbar).",
-		"Wenn ein anderes Addon dasselbe macht (Bagnon, Bartender, ElvUI, Prat und andere), schaltet Sundry seinen passenden Teil einmal aus und sagt es im Chat.",
-		"Nachkaufliste: Gegenstände werden beim Händler bis zu einer Menge nachgekauft (Alt + Rechtsklick auf eine Händlerware).",
-		"Gold-Statistik: diese Sitzung, heute und die letzten 7 Tage, im Gold-Tooltip.",
-		"Systemfenster wie das Spielmenü (Esc) und die Einstellungen lassen sich verschieben.",
-		"Die Aktionen-Seite lässt sich scrollen.",
 	}
 	L.CMD_RL = "Oberfläche neu laden"
 	L.INSPECT_NONE = "Unter der Maus ist kein anklickbarer Rahmen."
@@ -748,14 +754,30 @@ if GetLocale() == "deDE" then
 	L.GOLD_TODAY = "Heute"
 	L.GOLD_WEEK = "Letzte 7 Tage"
 	L.RESTOCK = "Beim Händler nachkaufen"
-	L.RESTOCK_TT = "Kauft die Gegenstände auf der Nachkaufliste dieses Charakters bis zur gewählten Menge nach, wenn ein Händler sie verkauft (nur für Gold). Alt + Rechtsklick auf eine Händlerware nimmt sie mit einem vollen Stapel auf (nochmal: entfernt sie). Mengen: /sundry restock add <Gegenstand> <Anzahl>."
+	L.RESTOCK_TT = "Kauft die Gegenstände auf der Nachkaufliste dieses Charakters bis zur gewählten Menge nach, wenn ein Händler sie verkauft (nur für Gold). Alt + Rechtsklick auf eine Händlerware nimmt sie mit einem vollen Stapel auf (nochmal: entfernt sie). Mengen und weitere Gegenstände: die Nachkaufliste (Aktionen, oder /sundry restock)."
 	L.RESTOCKED = "Nachgekauft: %s für %s."
 	L.RESTOCK_NO_MONEY = "Nicht genug Gold zum Nachkaufen."
 	L.RESTOCK_ADDED = "%s wird bis %d nachgekauft."
 	L.RESTOCK_REMOVED = "%s wird nicht mehr nachgekauft."
 	L.RESTOCK_HELP = "Nachkaufliste dieses Charakters (/sundry restock add <Link oder ID> <Anzahl> | remove <Gegenstand>, oder Alt + Rechtsklick beim Händler):"
 	L.RESTOCK_EMPTY = "(leer)"
-	L.CMD_RESTOCK = "Gegenstände, die beim Händler bis zu einer Menge nachgekauft werden"
+	L.CMD_RESTOCK = "die Nachkaufliste (ohne Angaben: öffnet ihr Fenster)"
+	L.RESTOCK_LIST = "Nachkaufliste"
+	L.RESTOCK_LIST_TT = "Das Fenster mit der Nachkaufliste dieses Charakters: Gegenstände hineinziehen oder per Link oder ID hinzufügen, Menge einstellen, entfernen."
+	L.RESTOCK_INTRO = "Wird bei jedem Händler, der sie verkauft, bis zur Menge nachgekauft (nur für Gold)."
+	L.RESTOCK_DROP = "Gegenstand hierher ziehen"
+	L.RESTOCK_DROP_HINT = "Aus den Taschen oder vom Händler. Oder einen Gegenstand per Shift-Klick ins Feld unten setzen."
+	L.RESTOCK_ITEM_HINT = "Link oder ID"
+	L.RESTOCK_ADD = "Hinzufügen"
+	L.RESTOCK_HAVE = "In den Taschen: %d"
+	L.RESTOCK_AMOUNT_TT = "Kauft bis zu dieser Menge nach. 0 nimmt den Gegenstand von der Liste."
+	L.RESTOCK_REMOVE = "Entfernen"
+	L.RESTOCK_UNKNOWN = "Unbekannter Gegenstand: %s"
+	L.RESTOCK_ITEM = "Gegenstand %d"
+	L.RESTOCK_EMPTY_LIST = "Noch keine Gegenstände.\n\nZiehe einen Gegenstand in das Feld unten, oder Alt + Rechtsklick auf eine Ware beim Händler."
+	L.RESTOCK_OFF = "Nachkaufen ist ausgeschaltet (Beute & Händler)."
+	L.JUNK_ICON = "Münze auf grauen Gegenständen"
+	L.JUNK_ICON_TT = "Blizzards kleine Goldmünze auf grauen Gegenständen in den Taschen, der Bank und der Bankansicht: genau die Gegenstände, die der automatische Verkauf verkauft (Gegenstände auf der Behalten-Liste bekommen keine)."
 	L.MAIL_SUMMARY = "Melden, was die Post gebracht hat"
 	L.MAIL_SUMMARY_TT = "Beim Schließen des Briefkastens eine Zeile im Chat mit dem Gold und der Zahl der abgeholten Gegenstände, auch mit Blizzards Knopf „Alle öffnen“."
 	L.MAIL_GOT_BOTH = "Aus der Post: %s und %d Gegenstände."

@@ -23,6 +23,8 @@ everything that acts on its own (automation) starts off.
 ### Loot & merchants
 - **Fast loot**: takes all loot at once (with auto loot; the auto loot key still works).
 - Sell grey items at merchants (up to 12 per visit, with a summary and a list of items to keep).
+- **Restock list**: items bought up to an amount at every merchant, managed in its own window (drag items in,
+  set the amount, remove them; `/sundry restock`) or by Alt + right click on a merchant item.
 - Repair automatically, optionally from the guild bank first, and a warning when durability gets low.
 - Alt + click on a merchant item buys a full stack, with a question above a price you choose.
 - Fills in DELETE when you destroy a good item.
@@ -46,7 +48,7 @@ everything that acts on its own (automation) starts off.
   time it was open, their bags, the warband bank (where there is one) and the gold of all characters, with a
   **search over all characters**.
 - **Item count of all characters in the tooltip** (bags, bank, mailbox and equipped), gold of all characters on the money in the bag
-  window, item level and a glow for new items on the bag slots, reagents into the bank when it opens (optional).
+  window, item level, a glow for new items and Blizzard's junk coin on grey items on the bag slots, reagents into the bank when it opens (optional).
 
 ### Menu & action bars
 - **Micro menu without its outer frame**, fading until mouseover, single buttons hidden; the others **close

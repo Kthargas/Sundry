@@ -146,7 +146,15 @@ function O:BuildLoot(category, layout)
 	local stack = Dep(self:Checkbox(category, "loot", "stackBuy", L.STACK_BUY, L.STACK_BUY_TT))
 	Dep(self:Slider(category, "loot", "stackConfirm", L.STACK_CONFIRM, L.STACK_CONFIRM_TT, 0, 100, 5, Gold), stack,
 		function() return S.db.loot.stackBuy end)
-	Dep(self:Checkbox(category, "loot", "restock", L.RESTOCK, L.RESTOCK_TT))
+	local restock = Dep(self:Checkbox(category, "loot", "restock", L.RESTOCK, L.RESTOCK_TT))
+	if CreateSettingsButtonInitializer then
+		local ok, init = pcall(CreateSettingsButtonInitializer, L.RESTOCK_LIST, L.OPEN_BTN,
+			function() S.RestockUI:Show() end, L.RESTOCK_LIST_TT, true)
+		if ok and init then
+			layout:AddInitializer(init)
+			Dep(init, restock, function() return S.db.loot.restock end)
+		end
+	end
 	Dep(self:Checkbox(category, "loot", "deleteText", L.DELETE_TEXT, L.DELETE_TEXT_TT))
 end
 
@@ -170,6 +178,7 @@ function O:BuildBags(category, layout)
 	Dep(self:Checkbox(category, "bags", "reagentDock", L.REAGENT_DOCK, L.REAGENT_DOCK_TT))
 	Dep(self:Checkbox(category, "bags", "itemLevel", L.ITEM_LEVEL, L.ITEM_LEVEL_TT))
 	Dep(self:Checkbox(category, "bags", "newGlow", L.NEW_GLOW, L.NEW_GLOW_TT))
+	Dep(self:Checkbox(category, "bags", "junkIcon", L.JUNK_ICON, L.JUNK_ICON_TT))
 
 	Header(layout, L.SECTION_BANK)
 	Dep(self:Checkbox(category, "bags", "bankButton", L.BANK_BUTTON, L.BANK_BUTTON_OPT_TT))
@@ -358,6 +367,8 @@ function O:CreateActionsPanel()
 		return button
 	end
 
+	Section(L.PAGE_LOOT)
+	Row(L.RESTOCK_LIST, L.OPEN_BTN, L.RESTOCK_LIST_TT, function() S.RestockUI:Show() end)
 	Section(L.PAGE_BAGS)
 	Row(L.BANK_VIEW, L.OPEN_BTN, L.BANK_VIEW_TT, function() S.modules.inventory:Toggle() end)
 	Section(L.PAGE_WINDOWS)
