@@ -230,10 +230,10 @@ end
 local OnCombinedShow, OnCombinedHide = QueueSync, QueueSync
 
 ------------------------------------------------------------------------
--- Sorting: Blizzard's sort puts grey items at the end. Items on Sundry's junk list (any quality) join them
--- once Blizzard is done: they are moved behind the other items, in front of the grey ones, by swapping
--- slots. Items with the same ID are never swapped onto each other (they would stack), and the order of
--- everything else stays as Blizzard sorted it.
+-- Sorting: Blizzard's sort puts grey items into the last slots of the bags. Items on Sundry's junk list
+-- (any quality) follow them once Blizzard is done: each one goes straight into the last free place in
+-- front of the grey items (one move per item; an item already standing there is swapped to its old place),
+-- and the gaps they leave are closed with the last other items.
 ------------------------------------------------------------------------
 local C = C_Container
 local sorting
@@ -250,7 +250,7 @@ local function SortExcluded(bag)
 		local ok, off = pcall(C.GetBackpackAutosortDisabled)
 		return ok and off
 	end
-	if C.GetBagSlotFlag and Enum and Enum.BagSlotFlags and Enum.BagSlotFlags.DisableAutoSort then
+	if bag > 0 and C.GetBagSlotFlag and Enum and Enum.BagSlotFlags and Enum.BagSlotFlags.DisableAutoSort then
 		local ok, off = pcall(C.GetBagSlotFlag, bag, Enum.BagSlotFlags.DisableAutoSort)
 		return ok and off
 	end
@@ -269,15 +269,21 @@ local function SortSlots()
 	return list
 end
 
-local function AnyLocked()
-	for _, place in ipairs(SortSlots()) do
-		local info = SlotData(place.bag, place.slot)
-		if info and info.isLocked then return true end
+local function Locked(place)
+	local info = SlotData(place.bag, place.slot)
+	return info and info.isLocked
+end
+
+local function AnyLocked(places)
+	for _, place in ipairs(places) do
+		if Locked(place) then return true end
 	end
 	return false
 end
 
+-- 1 other item, 2 junk list, 3 grey (nil: empty)
 local function Category(info)
+	if not info then return nil end
 	if S.db.loot.junkMark[info.itemID] and not info.hasNoValue then return 2 end
 	if info.quality == 0 then return 3 end
 	return 1
@@ -287,65 +293,92 @@ local function SortJunk()
 	sorting = nil
 	if not S:Get("bags", "sortJunk") or InCombatLockdown() or not next(S.db.loot.junkMark) then return end
 	local places = SortSlots()
-	-- Blizzard puts the grey items at the end of its order; on a reversed sort they are at the start
-	local items = {}
-	for _, place in ipairs(places) do
-		local info = SlotData(place.bag, place.slot)
-		if info then items[#items + 1] = { place = place, id = info.itemID, cat = Category(info) } end
+	local cats = {}
+	for i, place in ipairs(places) do cats[i] = Category(SlotData(place.bag, place.slot)) end
+	-- the end Blizzard uses for junk: where the grey items are (the start on a reversed sort)
+	local firstGrey, lastGrey, firstOther, lastOther
+	for i = 1, #places do
+		if cats[i] == 3 then firstGrey = firstGrey or i lastGrey = i end
+		if cats[i] == 1 then firstOther = firstOther or i lastOther = i end
 	end
-	local firstGrey, lastNormal
-	for i, item in ipairs(items) do
-		if item.cat == 3 and not firstGrey then firstGrey = i end
-		if item.cat == 1 then lastNormal = i end
+	local reversed
+	if firstGrey and firstOther then
+		reversed = lastGrey < firstOther and firstGrey < lastOther
+	elseif C.GetSortBagsRightToLeft then
+		local ok, value = pcall(C.GetSortBagsRightToLeft)
+		reversed = ok and value and true or false
 	end
-	if firstGrey and lastNormal and firstGrey < lastNormal then
-		local reversed = {}
-		for i = #items, 1, -1 do reversed[#reversed + 1] = items[i] end
-		items = reversed
+	if reversed then
+		local list, rcats = {}, {}
+		for i = #places, 1, -1 do list[#list + 1] = places[i] rcats[#rcats + 1] = cats[i] end
+		places, cats = list, rcats
+		firstGrey = nil
+		for i = 1, #places do if cats[i] == 3 then firstGrey = firstGrey or i end end
 	end
-	-- wanted: the other items as they are, then the junk list, then grey items (by category, stable)
-	local want = {}
-	for cat = 1, 3 do
-		for _, item in ipairs(items) do
-			if item.cat == cat then want[#want + 1] = item.id end
+	-- the places in front of the grey items (or the last places), one per junk list item
+	local count = 0
+	for i = 1, #places do if cats[i] == 2 then count = count + 1 end end
+	if count == 0 then return end
+	local stop = (firstGrey or (#places + 1)) - 1
+	local targets = {}
+	for i = stop, math.max(stop - count + 1, 1), -1 do targets[#targets + 1] = i end
+	local isTarget = {}
+	for _, i in ipairs(targets) do isTarget[i] = true end
+	local moves, free = {}, {}
+	for k = #targets, 1, -1 do
+		if cats[targets[k]] ~= 2 then free[#free + 1] = targets[k] end
+	end
+	for i = 1, #places do
+		if cats[i] == 2 and not isTarget[i] and #free > 0 then
+			local to = table.remove(free, 1)
+			moves[#moves + 1] = { places[i], places[to] }
 		end
 	end
-	local current = {}
-	for i, item in ipairs(items) do current[i] = item.id end
-	local swaps = {}
-	for i = 1, #want do
-		if current[i] ~= want[i] then
-			for j = i + 1, #current do
-				if current[j] == want[i] then
-					swaps[#swaps + 1] = { items[i].place, items[j].place }
-					current[i], current[j] = current[j], current[i]
-					break
-				end
+	-- the junk leaves gaps between the other items: the last other items close them (one move per gap), so the
+	-- front stays without holes like after Blizzard's sort
+	for _, move in ipairs(moves) do
+		local from, to
+		for i, place in ipairs(places) do
+			if place == move[1] then from = i end
+			if place == move[2] then to = i end
+		end
+		cats[from], cats[to] = cats[to], cats[from]
+	end
+	local first = targets[#targets] or (stop + 1)
+	for hole = 1, first - 1 do
+		if not cats[hole] then
+			local last
+			for j = first - 1, hole + 1, -1 do
+				if cats[j] then last = j break end
 			end
+			if not last then break end
+			moves[#moves + 1] = { places[last], places[hole] }
+			cats[hole], cats[last] = cats[last], nil
 		end
 	end
-	if #swaps == 0 then return end
+	if #moves == 0 then return end
 	local n = 0
 	local function Step()
 		if InCombatLockdown() or GetCursorInfo() then return end
-		if AnyLocked() then C_Timer.After(0.1, Step) return end
+		local move = moves[n]
+		if move and (Locked(move[1]) or Locked(move[2])) then C_Timer.After(0.05, Step) return end
 		n = n + 1
-		local swap = swaps[n]
-		if not swap then return end
-		C.PickupContainerItem(swap[1].bag, swap[1].slot)
-		C.PickupContainerItem(swap[2].bag, swap[2].slot)
+		move = moves[n]
+		if not move then return end
+		C.PickupContainerItem(move[1].bag, move[1].slot)
+		C.PickupContainerItem(move[2].bag, move[2].slot)
 		if GetCursorInfo() then ClearCursor() return end
-		C_Timer.After(0.05, Step)
+		C_Timer.After(0, Step)
 	end
 	Step()
 end
 
--- Blizzard's sort runs on the server; Sundry waits until the bags were quiet for a moment.
+-- Blizzard's sort runs on the server; Sundry starts as soon as the bags were quiet for a moment.
 local lastChange = 0
 local function WaitForSort(started)
 	if GetTime() - started > 15 then sorting = nil return end
-	if GetTime() - lastChange < 0.6 or AnyLocked() then
-		C_Timer.After(0.3, function() WaitForSort(started) end)
+	if GetTime() - lastChange < 0.25 or AnyLocked(SortSlots()) then
+		C_Timer.After(0.1, function() WaitForSort(started) end)
 		return
 	end
 	SortJunk()
@@ -355,7 +388,7 @@ local function OnSort()
 	if sorting or not S:Get("bags", "sortJunk") then return end
 	sorting = true
 	lastChange = GetTime()
-	C_Timer.After(0.5, function() WaitForSort(GetTime()) end)
+	C_Timer.After(0.2, function() WaitForSort(GetTime()) end)
 end
 
 local hooked = {}
