@@ -22,13 +22,20 @@ everything that acts on its own (automation) starts off.
 
 ### Loot & merchants
 - **Fast loot**: takes all loot at once (with auto loot; the auto loot key still works).
-- Sell grey items at merchants (up to 12 per visit, with a summary and a list of items to keep).
+- Sell junk at merchants (up to 12 per visit, with a summary): grey items and an **own junk list** of any
+  quality, never the items on the keep list. **Alt + left click in the bags** puts an item on the right list;
+  both lists have a window (`/sundry lists`).
 - **Restock list**: items bought up to an amount at every merchant, managed in its own window (drag items in,
-  set the amount, remove them; `/sundry restock`) or by Alt + right click on a merchant item.
+  set the amount, remove them, take over another character's list; `/sundry restock`), by Alt + right click on a
+  merchant item or on an item in the bags. Missing items are **taken from the bank first** when it opens, and a
+  note warns when an item of the list runs low.
+- **History** of sales, purchases, repairs, trades and mail for all characters, searchable in a window
+  (`/sundry history`), and one line in the chat after every trade.
 - Repair automatically, optionally from the guild bank first, and a warning when durability gets low.
 - Alt + click on a merchant item buys a full stack, with a question above a price you choose.
 - Fills in DELETE when you destroy a good item.
-- Quality borders on the character window, bind on pickup confirmed without the popup when you are alone.
+- Quality borders and **durability in percent** on the character window, bind on pickup confirmed without the
+  popup when you are alone.
 
 ### Windows
 - **Drag Blizzard's windows** (character, spellbook, talents, quest log, friends, merchant, bank, mail, auction
@@ -48,7 +55,7 @@ everything that acts on its own (automation) starts off.
   time it was open, their bags, the warband bank (where there is one) and the gold of all characters, with a
   **search over all characters**.
 - **Item count of all characters in the tooltip** (bags, bank, mailbox and equipped), gold of all characters on the money in the bag
-  window, item level, a glow for new items and Blizzard's junk coin on grey items on the bag slots, reagents into the bank when it opens (optional).
+  window and the **junk value** of all characters, item level, a glow for new items and Blizzard's junk coin on junk on the bag slots, reagents into the bank when it opens (optional).
 
 ### Menu & action bars
 - **Micro menu without its outer frame**, fading until mouseover, single buttons hidden; the others **close
@@ -65,6 +72,8 @@ everything that acts on its own (automation) starts off.
 - Clickable web links with a box to copy them, short channel names ("[1]"), hidden chat buttons, the input box
   above the chat, more lines per window and a window to copy the chat.
 - Red error messages (not enough energy, out of range, ...) hidden in combat, always or all of them.
+- **Keyword alert**: your name or words of your list are coloured in the chat, with a sound (`/sundry alert`).
+  Optional spam filter for repeated lines and gold seller adverts.
 
 ### Automation (all off by default, hold Shift to pause)
 - **Accept and turn in quests** as two switches, with the kinds of quests to accept: normal, repeatable, low
@@ -73,6 +82,7 @@ everything that acts on its own (automation) starts off.
 - Skip the only option of vendors, flight masters, innkeepers, trainers and bankers.
 - Decline duels and guild invites, accept group invites from friends and resurrections.
 - "Take all" button in the mailbox and "Learn all" button at trainers.
+- **Recipient list** in the mailbox: your characters, players you grouped with lately and your friends.
 
 ### Profiles, setup and other addons
 - **Named profiles** that switch at once, with copy, delete, export and import as text (`/sundry profiles`).
@@ -109,7 +119,11 @@ Type `/sundry` to open the settings.
 | `/sundry bank` | Bank view: bank, bags and gold of all characters |
 | `/sundry search <text>` | Search the bags and banks of all characters |
 | `/sundry windows reset` | Forget all window positions |
+| `/sundry restock` | Restock list window (`add`, `remove`, `list` as text) |
+| `/sundry lists` | Junk and keep list window |
 | `/sundry junk add \| remove <item>` | Items that are never sold |
+| `/sundry history [text]` | History of sales, purchases, trades, mail and repairs |
+| `/sundry alert [add \| remove <word>]` | Keyword alert in the chat |
 | `/sundry mute \| unmute <sound ID>` | Muted sounds |
 | `/sundry copy` | Copy the chat |
 | `/sundry flights` | List the measured flight times to copy them |

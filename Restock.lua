@@ -1,12 +1,16 @@
 local ADDON, S = ...
 local L = S.L
 
--- Restock list window: the items this character buys up to an amount at merchants (the buying itself is in
--- Loot.lua). Built like Blizzard's own windows: ButtonFrameTemplate with the Sundry logo (Kit.Window), a
--- scroll list in the inset, item buttons, InputBoxTemplate edit boxes and panel buttons.
+-- List window with three tabs (the logic behind them is in Loot.lua):
+--   Restock  the items this character buys up to an amount at merchants
+--   Junk     items of any quality that are sold like grey ones (Alt + left click in the bags)
+--   Keep     grey items that are never sold
+-- Built like Blizzard's own windows: ButtonFrameTemplate with the Sundry logo (Kit.Window), a scroll list in
+-- the inset, item buttons, InputBoxTemplate edit boxes, panel buttons and tabs below the window.
 --   * drag an item from the bags or a merchant onto the slot at the bottom (or anywhere on the list)
---   * or type an ID / shift click an item link into the box, with an amount, and press Add
---   * the amount of every row can be changed in place, 0 or the red X takes it off the list
+--   * or type an ID / shift click an item link into the box (with an amount for restock) and press Add
+--   * restock amounts are changed in place, 0 or the red X takes an item off the list
+--   * the restock list of another character can be taken over
 
 local UI = {}
 S.RestockUI = UI
@@ -20,8 +24,40 @@ local ROW_HEIGHT, ADD_AREA = 44, 84
 
 local function Loot() return S.modules.loot end
 
-local function List()
+local TABS = { "restock", "junk", "keep" }
+UI.tab = "restock"
+
+-- The list of the shown tab: restock { [id] = amount }, junk and keep { [id] = true }
+local function List(tab)
+	tab = tab or UI.tab
+	if tab == "junk" then return S.db.loot.junkMark end
+	if tab == "keep" then return S.db.loot.junkKeep end
 	return Loot():RestockList()
+end
+
+local function Link(id)
+	local _, link = GetItemInfo(id)
+	return link or L.RESTOCK_ITEM:format(id)
+end
+
+-- Put an item on the shown list (amount only for restock) or take it off (amount false).
+local function Set(id, amount)
+	if UI.tab == "restock" then
+		Loot():SetRestock(id, amount or nil)
+	else
+		Loot():SetJunkList(UI.tab, id, amount and true or nil)
+	end
+end
+
+local function Remove(id)
+	Set(id, false)
+	if UI.tab == "restock" then
+		S.Print(L.RESTOCK_REMOVED:format(Link(id)))
+	elseif UI.tab == "junk" then
+		S.Print(L.JUNK_UNMARKED:format(Link(id)))
+	else
+		S.Print(L.JUNK_KEEP_REMOVED:format(Link(id)))
+	end
 end
 
 local function ItemID(value)
@@ -133,13 +169,16 @@ function UI:Add(id, amount, quiet)
 		self:Refresh(id)
 		return
 	end
-	amount = amount or StackSize(id)
-	Loot():SetRestock(id, amount)
+	if self.tab == "restock" then
+		amount = amount or StackSize(id)
+	else
+		amount = true
+	end
+	Set(id, amount)
 	self.highlight = id
 	PlaySound(SOUNDKIT.IG_ABILITY_ICON_DROP or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
-	if not quiet then
-		local _, link = GetItemInfo(id)
-		S.Print(L.RESTOCK_ADDED:format(link or (L.RESTOCK_ITEM):format(id), amount))
+	if not quiet and self.tab == "restock" then
+		S.Print(L.RESTOCK_ADDED:format(Link(id), amount))
 	end
 	self:Refresh(id)
 end
@@ -183,10 +222,7 @@ local function SaveAmount(box)
 	local value = tonumber(box:GetText())
 	if value == row.amount then return end
 	if not value or value <= 0 then
-		local id = row.id
-		local _, link = GetItemInfo(id)
-		Loot():SetRestock(id, nil)
-		S.Print(L.RESTOCK_REMOVED:format(link or L.RESTOCK_ITEM:format(id)))
+		Remove(row.id)
 	else
 		Loot():SetRestock(row.id, value)
 	end
@@ -223,11 +259,8 @@ local function CreateRow(row)
 	row.remove:SetPushedTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Down")
 	row.remove:SetHighlightTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Highlight", "ADD")
 	row.remove:SetScript("OnClick", function(self)
-		local id = self:GetParent().id
-		local _, link = GetItemInfo(id)
 		PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
-		Loot():SetRestock(id, nil)
-		S.Print(L.RESTOCK_REMOVED:format(link or L.RESTOCK_ITEM:format(id)))
+		Remove(self:GetParent().id)
 	end)
 	row.remove:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -249,7 +282,6 @@ local function CreateRow(row)
 
 	row.name = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	row.name:SetPoint("TOPLEFT", row.item, "TOPRIGHT", 8, -2)
-	row.name:SetPoint("RIGHT", row.amountBox, "LEFT", -10, 0)
 	row.name:SetJustifyH("LEFT")
 	row.name:SetWordWrap(false)
 	row.have = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -272,12 +304,15 @@ local function InitRow(row, entry)
 	if c then row.name:SetTextColor(c.r, c.g, c.b) else row.name:SetTextColor(NORMAL_FONT_COLOR:GetRGB()) end
 	local have = GetItemCount(id, false) or 0
 	row.have:SetText(L.RESTOCK_HAVE:format(have))
-	if have >= entry.amount then
+	local restock = UI.tab == "restock"
+	if restock and have >= entry.amount then
 		row.have:SetTextColor(GREEN_FONT_COLOR:GetRGB())
 	else
 		row.have:SetTextColor(HIGHLIGHT_FONT_COLOR:GetRGB())
 	end
-	if not row.amountBox:HasFocus() then row.amountBox:SetText(tostring(entry.amount)) end
+	row.amountBox:SetShown(restock)
+	row.name:SetPoint("RIGHT", restock and row.amountBox or row.remove, "LEFT", -10, 0)
+	if restock and not row.amountBox:HasFocus() then row.amountBox:SetText(tostring(entry.amount)) end
 	row.flash:SetShown(UI.highlight == id)
 end
 
@@ -289,11 +324,25 @@ function UI:Create()
 	self.frame = f
 	f:HookScript("OnDragStop", function() f.moved = true end)
 
+	-- take over another character's restock list (Blizzard's menu)
+	local copy = S.Kit.Button(f, L.RESTOCK_COPY, 110)
+	copy:SetPoint("TOPRIGHT", f, "TOPRIGHT", -10, -30)
+	copy:SetScript("OnClick", function(self) UI:CopyMenu(self) end)
+	copy:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip_SetTitle(GameTooltip, L.RESTOCK_COPY)
+		GameTooltip:AddLine(L.RESTOCK_COPY_TT, 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	copy:SetScript("OnLeave", GameTooltip_Hide)
+	f.copy = copy
+
 	local intro = f:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-	intro:SetPoint("TOPLEFT", f, "TOPLEFT", 64, -32)
-	intro:SetPoint("RIGHT", f, "RIGHT", -12, 0)
+	intro:SetPoint("TOPLEFT", f, "TOPLEFT", 64, -30)
+	intro:SetPoint("BOTTOMRIGHT", f.Inset, "TOPRIGHT", -4, 4)
 	intro:SetJustifyH("LEFT")
-	intro:SetText(L.RESTOCK_INTRO)
+	intro:SetJustifyV("MIDDLE")
+	f.intro = intro
 
 	-- list
 	local scrollBox = CreateFrame("Frame", nil, f, "WowScrollBoxList")
@@ -314,7 +363,6 @@ function UI:Create()
 	f.empty:SetPoint("TOPLEFT", scrollBox, "TOPLEFT", 24, -40)
 	f.empty:SetPoint("RIGHT", scrollBox, "RIGHT", -4, 0)
 	f.empty:SetJustifyH("CENTER")
-	f.empty:SetText(L.RESTOCK_EMPTY_LIST)
 
 	-- add area: a divider, the drop slot, the item box with its amount and the Add button
 	local divider = f:CreateTexture(nil, "ARTWORK")
@@ -363,6 +411,7 @@ function UI:Create()
 	f.itemBox = itemBox
 
 	local amountBox = NumberBox(f, 44)
+	f.amountBox = amountBox
 	amountBox:SetPoint("LEFT", itemBox, "RIGHT", 12, 0)
 	amountBox:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -383,7 +432,11 @@ function UI:Create()
 			return
 		end
 		local amount = tonumber(amountBox:GetText())
-		UI:Add(id, (amount and amount > 0) and amount or (List()[id] or StackSize(id)), true)
+		if UI.tab == "restock" then
+			UI:Add(id, (amount and amount > 0) and amount or (List()[id] or StackSize(id)), true)
+		else
+			UI:Add(id, true, true)
+		end
 		itemBox:SetText("")
 		amountBox:SetText("")
 		itemBox:ClearFocus()
@@ -403,22 +456,46 @@ function UI:Create()
 	label:SetFontObject("GameFontNormalSmall")
 	label:ClearAllPoints()
 	label:SetPoint("LEFT", check, "RIGHT", 2, 1)
-	label:SetText(L.RESTOCK)
 	check:SetScript("OnClick", function(self)
-		S.db.loot.restock = self:GetChecked() and true or false
-		PlaySound(S.db.loot.restock and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
+		local field = UI.tab == "restock" and "restock" or "sellJunk"
+		S.db.loot[field] = self:GetChecked() and true or false
+		PlaySound(S.db.loot[field] and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
 		S:Apply("loot")
 		if S.modules.options and S.modules.options.Refresh then S.modules.options:Refresh() end
 		UI:Refresh()
 	end)
 	check:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip_SetTitle(GameTooltip, L.RESTOCK)
-		GameTooltip:AddLine(S:IsEnabled("loot") and L.RESTOCK_TT or L.RESTOCK_OFF, 1, 1, 1, true)
+		local restock = UI.tab == "restock"
+		GameTooltip_SetTitle(GameTooltip, restock and L.RESTOCK or L.SELL_JUNK)
+		GameTooltip:AddLine(not S:IsEnabled("loot") and L.RESTOCK_OFF or restock and L.RESTOCK_TT or L.SELL_JUNK_TT, 1, 1, 1, true)
 		GameTooltip:Show()
 	end)
 	check:SetScript("OnLeave", GameTooltip_Hide)
 	f.check, f.checkLabel = check, label
+
+	-- tabs below the window, like the bank's
+	f.Tabs = {}
+	local last
+	for i, tab in ipairs(TABS) do
+		local ok, b = pcall(CreateFrame, "Button", "SundryRestockTab" .. i, f, "PanelTabButtonTemplate")
+		if not ok or not b then
+			b = CreateFrame("Button", "SundryRestockTab" .. i, f, "UIPanelButtonTemplate")
+			b:SetSize(100, 22)
+		end
+		b:SetID(i)
+		b:SetText(L["LIST_TAB_" .. tab:upper()])
+		if PanelTemplates_TabResize then pcall(PanelTemplates_TabResize, b, 0) end
+		if last then b:SetPoint("LEFT", last, "RIGHT", 3, 0) else b:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 12, 2) end
+		b:SetScript("OnClick", function()
+			PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+			UI:SetTab(tab)
+		end)
+		f.Tabs[i] = b
+		last = b
+	end
+	f.numTabs = #TABS
+	if PanelTemplates_SetNumTabs then pcall(PanelTemplates_SetNumTabs, f, #TABS) end
 
 	f:HookScript("OnShow", function()
 		-- next to the merchant when it is open and the window was not moved
@@ -436,7 +513,7 @@ function UI:Refresh(scrollTo)
 	if not f or not f:IsShown() then return end
 	local entries = {}
 	for id, amount in pairs(List()) do
-		entries[#entries + 1] = { id = id, amount = amount, name = GetItemInfo(id) or "" }
+		entries[#entries + 1] = { id = id, amount = tonumber(amount) or 0, name = GetItemInfo(id) or "" }
 	end
 	table.sort(entries, function(a, b)
 		if a.name ~= b.name then return a.name < b.name end
@@ -447,20 +524,73 @@ function UI:Refresh(scrollTo)
 	if scrollTo and f.scrollBox.ScrollToElementDataByPredicate then
 		pcall(f.scrollBox.ScrollToElementDataByPredicate, f.scrollBox, function(e) return e.id == scrollTo end)
 	end
+	local restock = self.tab == "restock"
+	local key = self.tab:upper()
+	f:SetWindowTitle(L["LIST_TITLE_" .. key])
+	f.intro:SetText(L["LIST_INTRO_" .. key])
+	f.empty:SetText(L["LIST_EMPTY_" .. key])
+	f.copy:SetShown(restock)
+	f.intro:SetPoint("BOTTOMRIGHT", f.Inset, "TOPRIGHT", restock and -116 or -4, 4)
+	f.amountBox:SetShown(restock)
+	f.checkLabel:SetText(restock and L.RESTOCK or L.SELL_JUNK)
+	for i, tab in ipairs(TABS) do
+		if PanelTemplates_SetTab and tab == self.tab then pcall(PanelTemplates_SetTab, f, i) end
+	end
 	local moduleOn = S:IsEnabled("loot")
-	f.check:SetChecked(S.db.loot.restock and true or false)
+	f.check:SetChecked(S.db.loot[restock and "restock" or "sellJunk"] and true or false)
 	f.check:SetEnabled(moduleOn)
 	if moduleOn then f.checkLabel:SetFontObject("GameFontNormalSmall") else f.checkLabel:SetFontObject("GameFontDisableSmall") end
 end
 
-function UI:Show()
+function UI:SetTab(tab)
+	self.tab = tab
+	self.highlight = nil
+	self:Refresh()
+end
+
+-- Menu with the other characters that have a restock list; the chosen one's items are added (amounts of
+-- items already on this list stay).
+function UI:CopyMenu(owner)
+	local others = {}
+	for key, char in pairs(S.root.chars or {}) do
+		if char ~= S.char and type(char.restock) == "table" and next(char.restock) then
+			local n = 0
+			for _ in pairs(char.restock) do n = n + 1 end
+			others[#others + 1] = { key = key, list = char.restock, count = n }
+		end
+	end
+	table.sort(others, function(a, b) return a.key < b.key end)
+	if #others == 0 then
+		S.Print(L.RESTOCK_COPY_NONE)
+		return
+	end
+	local function Copy(entry)
+		local mine, added = List("restock"), 0
+		for id, amount in pairs(entry.list) do
+			if not mine[id] then
+				mine[id] = amount
+				added = added + 1
+			end
+		end
+		S.Print(L.RESTOCK_COPIED:format(added, entry.key))
+		UI:Refresh()
+	end
+	local entries = {}
+	for _, entry in ipairs(others) do
+		entries[#entries + 1] = { text = L.RESTOCK_COPY_ENTRY:format(entry.key, entry.count), func = function() Copy(entry) end }
+	end
+	S.Menu(owner, { { title = L.RESTOCK_COPY, entries = entries } })
+end
+
+function UI:Show(tab)
+	if tab then self.tab = tab end
 	if not self.frame then self:Create() end
 	self.frame:Show()
 	self.frame:Raise()
 end
 
-function UI:Toggle()
-	if self.frame and self.frame:IsShown() then self.frame:Hide() else self:Show() end
+function UI:Toggle(tab)
+	if self.frame and self.frame:IsShown() and (not tab or tab == self.tab) then self.frame:Hide() else self:Show(tab) end
 end
 
 ------------------------------------------------------------------------

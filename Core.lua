@@ -18,7 +18,8 @@ local defaults = {
 	minimap = { hide = false, angle = 195 },
 	loot = {
 		fastLoot = true, bindConfirm = false,
-		sellJunk = true, junkSummary = true, junkKeep = {}, restock = true,
+		sellJunk = true, junkSummary = true, junkKeep = {}, junkMark = {}, restock = true, restockBank = true, restockWarn = 25,
+		durabilitySlots = true, history = true, tradeReport = true,
 		repair = true, repairGuild = false, durabilityWarn = 25,
 		deleteText = true,
 		stackBuy = true, stackConfirm = 10,
@@ -49,6 +50,7 @@ local defaults = {
 		arrowKeys = true, keepHistory = true, historySize = 50,
 		urls = true, shortChannels = false, hideButtons = false, editTop = false,
 		lines = 128, copy = true,
+		keywordAlert = true, keywords = {}, alertName = true, alertSound = true, spamFilter = false, spamGold = false,
 		errors = "COMBAT",
 	},
 	auto = {
@@ -56,7 +58,7 @@ local defaults = {
 		questNormal = true, questRepeat = false, questTrivial = false, questGroup = false, questDungeon = false,
 		questPvP = false, questTimed = false, questEscort = false, questShared = false,
 		gossip = false, declineDuels = false, declineGuild = false,
-		acceptInvites = false, acceptRes = false, openMail = true, mailSummary = true, trainAll = true,
+		acceptInvites = false, acceptRes = false, openMail = true, mailSummary = true, mailRecipients = true, trainAll = true,
 	},
 	misc = {
 		camera = false, cameraFactor = 2.6, reload = true, levelShot = false, mute = false, muted = {},
@@ -159,6 +161,50 @@ function S.Hook(tbl, name, fn)
 		return true
 	end
 	return false
+end
+
+------------------------------------------------------------------------
+-- A menu at a button, from Blizzard's menu system (MenuUtil) or the older drop down menus.
+-- groups = { { title = "...", entries = { { text = "...", func = fn }, ... } }, ... }; empty groups are left out.
+------------------------------------------------------------------------
+function S.Menu(owner, groups)
+	if MenuUtil and MenuUtil.CreateContextMenu then
+		MenuUtil.CreateContextMenu(owner, function(_, root)
+			for _, group in ipairs(groups) do
+				if #group.entries > 0 then
+					if group.title then root:CreateTitle(group.title) end
+					for _, entry in ipairs(group.entries) do root:CreateButton(entry.text, entry.func) end
+				end
+			end
+		end)
+	elseif UIDropDownMenu_Initialize and ToggleDropDownMenu then
+		S.menuFrame = S.menuFrame or CreateFrame("Frame", "SundryMenu", UIParent, "UIDropDownMenuTemplate")
+		UIDropDownMenu_Initialize(S.menuFrame, function()
+			for _, group in ipairs(groups) do
+				if #group.entries > 0 then
+					if group.title then
+						local info = UIDropDownMenu_CreateInfo()
+						info.text, info.isTitle, info.notCheckable = group.title, true, true
+						UIDropDownMenu_AddButton(info)
+					end
+					for _, entry in ipairs(group.entries) do
+						local info = UIDropDownMenu_CreateInfo()
+						info.text, info.notCheckable, info.func = entry.text, true, entry.func
+						UIDropDownMenu_AddButton(info)
+					end
+				end
+			end
+		end, "MENU")
+		ToggleDropDownMenu(1, nil, S.menuFrame, owner, 0, 0)
+	end
+end
+
+-- "Name" in class colour (class is the English class token)
+function S.ClassName(name, class)
+	local c = class and (C_ClassColor and C_ClassColor.GetClassColor(class) or (RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]))
+	if c and c.WrapTextInColorCode then return c:WrapTextInColorCode(name) end
+	if c then return ("|cff%02x%02x%02x%s|r"):format(c.r * 255, c.g * 255, c.b * 255, name) end
+	return name
 end
 
 ------------------------------------------------------------------------
@@ -397,6 +443,9 @@ local COMMANDS = {
 	{ "windows reset", L.CMD_WINDOWS_RESET },
 	{ "junk add | remove <item>", L.CMD_JUNK },
 	{ "restock [add <item> <count> | remove <item> | list]", L.CMD_RESTOCK },
+	{ "lists", L.CMD_LISTS },
+	{ "history [text]", L.CMD_HISTORY },
+	{ "alert [add | remove <word>]", L.CMD_ALERT },
 	{ "mute | unmute <sound id>", L.CMD_MUTE },
 	{ "copy", L.CMD_COPY },
 	{ "flights", L.CMD_FLIGHTS },
@@ -428,10 +477,16 @@ SlashCmdList.SUNDRY = function(msg)
 		S.modules.inventory:Toggle(rest ~= "" and rest or nil)
 	elseif cmd == "windows" and rest:lower() == "reset" then
 		S.modules.windows:ResetAll()
-	elseif cmd == "junk" then
+	elseif cmd == "junk" and rest ~= "" then
 		S.modules.loot:JunkCommand(rest)
 	elseif cmd == "restock" then
 		S.modules.loot:RestockCommand(rest)
+	elseif cmd == "lists" or (cmd == "junk" and rest == "") then
+		S.RestockUI:Toggle("junk")
+	elseif cmd == "history" or cmd == "log" then
+		S.History:Toggle(rest)
+	elseif cmd == "alert" or cmd == "keywords" then
+		S.modules.chat:KeywordCommand(rest)
 	elseif cmd == "mute" or cmd == "unmute" then
 		S.modules.misc:MuteCommand(cmd, rest)
 	elseif cmd == "copy" then

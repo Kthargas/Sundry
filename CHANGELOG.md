@@ -2,10 +2,18 @@
 
 ## 1.3.0 - 2026-12-01
 
-- **Coin on grey items**: Blizzard's small gold coin (the one its bag window shows only at a merchant) sits on every grey item that the automatic sale would sell, in the bag window, Blizzard's bank window and Sundry's bank view. Items on the keep list (`/sundry junk add`) get no coin. On the Bags page, on by default. On grey items the coin takes the place of the item level.
-- **Restock list window** (`/sundry restock`, Actions > Restock list, or the button below "Restock at merchants"): a Blizzard style window with the items of this character's list, their amount and how many are in the bags. Drag an item from the bags or from a merchant onto the slot (or onto the list), or type an ID / shift click a link into the box and press Add. The amount is changed right in the row; 0 or the red X takes the item off. The restock switch is in the window too. Opened at a merchant, it docks next to the merchant window.
-- Adding an item while a merchant is open buys it at once.
-- `/sundry restock list` prints the list in the chat as before.
+- **Coin on junk**: Blizzard's small gold coin (the one its bag window shows only at a merchant) sits on everything the automatic sale would sell, in the bag window, Blizzard's bank window and Sundry's bank view. On the Bags page, on by default. On junk the coin takes the place of the item level.
+- **Own junk list**: Alt + left click on an item in the bags makes it junk, whatever its quality: it gets the coin and is sold with the grey items. On a grey item the same click keeps it (keep list). Both lists are tabs of the list window (`/sundry lists`, or the button below "Sell grey items automatically").
+- **Restock list window** (`/sundry restock`, Actions, or the button below "Restock at merchants"): drag an item from the bags or a merchant in, or add it by ID or link, change the amount in the row, remove it with the red X. "Take over" adds the list of another character. Opened at a merchant, it docks next to the merchant window. Adding an item while a merchant is open buys it at once.
+- **Alt + right click in the bags** puts an item on the restock list (again: takes it off).
+- **Restock from the bank** (switchable): when the bank opens, what the list is missing in the bags is taken from the bank first. Shift pauses it.
+- **Running low**: a note when an item of the restock list falls below a share of its amount (25 % by default, slider on the Loot & merchants page).
+- **History** (`/sundry history`, Actions): sales, purchases, repairs, trades and mail of all characters in a window with tabs, a search and "only this character". Sales at one merchant within seconds are one entry. After a trade, one line in the chat with what you gave and got. Both switchable; "Clear" on the Actions page.
+- **Junk value** of all characters (bags and bank, as last seen) in the gold tooltip and on the Gold tab of the bank view.
+- **Recipient list in the mailbox**: a button next to the name box lists your characters on this realm, players you grouped with lately and your friends.
+- **Durability in percent** on the equipment slots of the character window (yellow below 50 %, red below 20 %).
+- **Keyword alert** in the chat (`/sundry alert`): your name and the words of your list are coloured in the channels, say, guild and group, with Blizzard's whisper sound and a blinking task bar icon. A window for the words.
+- **Spam filter** (off by default): hides lines the same player repeats within a minute, and gold seller adverts.
 
 ## 1.2.1 - 2026-11-29
 

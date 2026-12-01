@@ -62,12 +62,19 @@ local function ItemID(info)
 	return info.hyperlink and tonumber(info.hyperlink:match("item:(%d+)"))
 end
 
--- A grey item with a vendor price that is not on the keep list (nil for anything else)
+-- Junk: a grey item that is not on the keep list, or any item on the own junk list, always with a vendor
+-- price (nil for anything else). Both lists are per profile: junkKeep[id], junkMark[id].
+local function IsJunkItem(id, quality)
+	local loot = S.db.loot
+	if loot.junkMark[id] then return true end
+	return quality == 0 and not loot.junkKeep[id]
+end
+
 local function JunkAt(bag, slot)
 	local info = SlotInfo(bag, slot)
-	if not info or info.quality ~= 0 or info.hasNoValue then return nil end
+	if not info or info.hasNoValue then return nil end
 	local id = ItemID(info)
-	if not id or S.db.loot.junkKeep[id] then return nil end
+	if not id or not IsJunkItem(id, info.quality) then return nil end
 	return info, id
 end
 
@@ -76,13 +83,67 @@ function M:IsJunk(bag, slot)
 	return JunkAt(bag, slot) ~= nil
 end
 
--- Same rule for an item that is only known by its link (the saved bank in the bank view)
+-- Same rule for an item that is only known by its link (the saved bags and banks)
 function M:IsJunkLink(link)
 	if not link then return false end
 	local _, _, quality, _, _, _, _, _, _, _, price = GetItemInfo(link)
-	if quality ~= 0 or not price or price <= 0 then return false end
+	if not quality or not price or price <= 0 then return false end
 	local id = tonumber(link:match("item:(%d+)"))
-	return id ~= nil and not S.db.loot.junkKeep[id]
+	return id ~= nil and IsJunkItem(id, quality)
+end
+
+-- Alt + click on an item: junk becomes "keep", anything else becomes junk (or back again).
+function M:ToggleJunk(id, quality)
+	local loot = S.db.loot
+	local _, link = GetItemInfo(id)
+	link = link or L.RESTOCK_ITEM:format(id)
+	if loot.junkMark[id] then
+		self:SetJunkList("junk", id, nil)
+		S.Print(L.JUNK_UNMARKED:format(link))
+	elseif quality == 0 and not loot.junkKeep[id] then
+		self:SetJunkList("keep", id, true)
+		S.Print(L.JUNK_KEEP_ADDED:format(link))
+	elseif quality == 0 then
+		self:SetJunkList("keep", id, nil)
+		S.Print(L.JUNK_KEEP_REMOVED:format(link))
+	else
+		self:SetJunkList("junk", id, true)
+		S.Print(L.JUNK_MARKED:format(link))
+	end
+end
+
+-- Junk and keep lists for the list window; on = true puts the item on the list, nil takes it off.
+-- An item is never on both lists.
+function M:SetJunkList(which, id, on)
+	local loot = S.db.loot
+	local list, other = loot.junkMark, loot.junkKeep
+	if which == "keep" then list, other = other, list end
+	list[id] = on and true or nil
+	if on then other[id] = nil end
+	S:Apply("bags")
+	if S.RestockUI then S.RestockUI:Refresh() end
+end
+
+-- Alt + click on a bag slot (hooked in Inventory.lua): left marks junk, right the restock list
+function M:BagAltClick(bag, slot, mouse)
+	if not S:IsEnabled("loot") then return end
+	local info = SlotInfo(bag, slot)
+	local id = info and ItemID(info)
+	if not id then return end
+	if mouse == "RightButton" then
+		local _, link = GetItemInfo(id)
+		link = link or L.RESTOCK_ITEM:format(id)
+		if self:RestockList()[id] then
+			self:SetRestock(id, nil)
+			S.Print(L.RESTOCK_REMOVED:format(link))
+		else
+			local amount = math.max(tonumber((select(8, GetItemInfo(id)))) or 1, info.stackCount or 1, 1)
+			self:SetRestock(id, amount)
+			S.Print(L.RESTOCK_ADDED:format(link, amount))
+		end
+	else
+		self:ToggleJunk(id, info.quality)
+	end
 end
 
 local function JunkList()
@@ -136,13 +197,11 @@ function M:JunkCommand(rest)
 	local id = tonumber(item) or (item and tonumber(item:match("item:(%d+)")))
 	local keep = S.db.loot.junkKeep
 	if action == "add" and id then
-		keep[id] = true
+		self:SetJunkList("keep", id, true)
 		S.Print(L.JUNK_KEEP_ADDED:format(item))
-		S:Apply("bags")
 	elseif action == "remove" and id then
-		keep[id] = nil
+		self:SetJunkList("keep", id, nil)
 		S.Print(L.JUNK_KEEP_REMOVED:format(item))
-		S:Apply("bags")
 	else
 		S.Print(L.JUNK_HELP)
 		for kept in pairs(keep) do
@@ -327,6 +386,35 @@ local function Restock()
 	Step()
 end
 
+-- Running low: a note when an item of the list falls below the chosen share of its amount (once, until it
+-- is back above it).
+local lowWarned = {}
+local function CheckLow()
+	local percent = S:Get("loot", "restock") and S.db.loot.restockWarn or 0
+	if not percent or percent <= 0 then wipe(lowWarned) return end
+	for id, want in pairs(RestockList()) do
+		local have = GetItemCount(id, false) or 0
+		local limit = math.floor(want * percent / 100)
+		if have < limit then
+			if not lowWarned[id] then
+				lowWarned[id] = true
+				local _, link = GetItemInfo(id)
+				local text = L.RESTOCK_LOW:format(have, link or L.RESTOCK_ITEM:format(id), want)
+				S.Print(text)
+				if UIErrorsFrame then UIErrorsFrame:AddMessage(text, 1, 0.82, 0) end
+			end
+		else
+			lowWarned[id] = nil
+		end
+	end
+end
+local lowQueued
+local function QueueLow()
+	if lowQueued then return end
+	lowQueued = true
+	C_Timer.After(1, function() lowQueued = nil CheckLow() end)
+end
+
 -- The list for the restock window and the commands. amount nil or 0 takes the item off the list.
 function M:RestockList()
 	return RestockList()
@@ -399,6 +487,44 @@ local function SlotQuality(button)
 end
 
 ------------------------------------------------------------------------
+-- Durability in percent on the slots of the character window (only on worn items, coloured like
+-- Blizzard's armour figure: yellow below 50 %, red below 20 %)
+------------------------------------------------------------------------
+local function SlotDurability(button)
+	if not button or not button.GetID then return end
+	local text = button.sundryDurability
+	local show = S:Get("loot", "durabilitySlots")
+	local current, maximum
+	if show and GetInventoryItemDurability then current, maximum = GetInventoryItemDurability(button:GetID()) end
+	if not (current and maximum and maximum > 0 and S.Readable(current, maximum)) or current >= maximum then
+		if text then text:SetText("") end
+		return
+	end
+	if not text then
+		text = button:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+		text:SetPoint("BOTTOM", button, "BOTTOM", 1, 2)
+		button.sundryDurability = text
+	end
+	local percent = math.floor(current / maximum * 100 + 0.5)
+	text:SetText(percent .. "%")
+	if percent < 20 then
+		text:SetTextColor(1, 0.1, 0.1)
+	elseif percent < 50 then
+		text:SetTextColor(1, 0.82, 0)
+	else
+		text:SetTextColor(1, 1, 1)
+	end
+end
+
+local SLOT_NAMES = {
+	"Head", "Neck", "Shoulder", "Shirt", "Chest", "Waist", "Legs", "Feet", "Wrist", "Hands", "Finger0", "Finger1",
+	"Trinket0", "Trinket1", "Back", "MainHand", "SecondaryHand", "Ranged", "Tabard",
+}
+local function UpdateDurabilitySlots()
+	for _, name in ipairs(SLOT_NAMES) do SlotDurability(_G["Character" .. name .. "Slot"]) end
+end
+
+------------------------------------------------------------------------
 function M:Init()
 	S:On("LOOT_READY", FastLoot)
 	S:On("LOOT_OPENED", FastLoot)
@@ -412,10 +538,19 @@ function M:Init()
 		C_Timer.After(0.5, Restock)
 	end)
 	S:On("MERCHANT_CLOSED", function() merchantOpen, selling, restocking = false, nil, nil end)
+	S:On("BAG_UPDATE_DELAYED", QueueLow)
+	S:On("PLAYER_ENTERING_WORLD", function() C_Timer.After(5, QueueLow) end)
 	S.Hook("MerchantItemButton_OnModifiedClick", RestockClick)
 	HookDelete()
 	S.Hook("MerchantItemButton_OnModifiedClick", BuyStack)
 	S.Hook("PaperDollItemSlotButton_Update", SlotQuality)
+	S.Hook("PaperDollItemSlotButton_Update", SlotDurability)
+	S:On("UPDATE_INVENTORY_DURABILITY", UpdateDurabilitySlots)
 	S:On("UPDATE_INVENTORY_DURABILITY", CheckDurability)
 	S:On("PLAYER_ENTERING_WORLD", function() C_Timer.After(3, CheckDurability) end)
+end
+
+function M:Apply()
+	UpdateDurabilitySlots()
+	if S.RestockUI then S.RestockUI:Refresh() end
 end

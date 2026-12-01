@@ -17,6 +17,7 @@ Kit.lua
 Core.lua
 Loot.lua
 Restock.lua
+History.lua
 Windows.lua
 Bags.lua
 Inventory.lua
