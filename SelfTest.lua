@@ -77,6 +77,7 @@ local API = {
 	{ "C_Container.GetSortBagsRightToLeft", "junk sorting (direction without grey items)" },
 	{ "C_Container.GetBackpackAutosortDisabled", "junk sorting (ignored bags)" },
 	{ "C_Container.GetBagSlotFlag", "junk sorting (ignored bags)" },
+	{ "C_Container.GetContainerNumFreeSlots", "junk sorting (profession bags)" },
 	{ "C_Item.GetItemInfo", "everything with items" },
 	{ "C_Item.GetItemCount", "restock" },
 	{ "C_Item.RequestLoadItemDataByID", "list window names" },
@@ -119,7 +120,6 @@ local TEMPLATES = {
 	{ "Frame", "ButtonFrameTemplate" }, { "Button", "PanelTabButtonTemplate" }, { "Frame", "WowScrollBoxList" },
 	{ "EventFrame", "MinimalScrollBar" }, { "EditBox", "InputBoxTemplate" }, { "EditBox", "SearchBoxTemplate" },
 	{ "CheckButton", "UICheckButtonTemplate" }, { "Button", "UIPanelButtonTemplate" }, { "ItemButton", nil },
-	{ "Button", "ItemButtonTemplate" },
 }
 
 local FRAMES = {
@@ -260,8 +260,11 @@ local function Bags()
 	local plan = S.modules.bags and S.modules.bags.PlanJunkSort
 	if not plan then FAIL("PlanJunkSort missing") return end
 	local moves, info = plan()
-	INFO(("%d sort slots, junk list items in bags %s, reversed %s, first grey at %s"):format(info.slots or 0,
-		tostring(info.junk), tostring(info.reversed), tostring(info.firstGrey)))
+	INFO(("%d sort slots, junk list items in bags %s, reversed %s (from %s), first grey at %s"):format(info.slots or 0,
+		tostring(info.junk), tostring(info.reversed), tostring(info.how), tostring(info.firstGrey)))
+	for bag = 1, NUM_BAG_SLOTS or 4 do
+		if S.modules.bags.SpecialBag and S.modules.bags.SpecialBag(bag) then INFO(("bag %d is a profession bag, left out"):format(bag)) end
+	end
 	if C.GetSortBagsRightToLeft then INFO("Blizzard sort right to left: " .. tostring(C.GetSortBagsRightToLeft())) end
 	if C.GetBackpackAutosortDisabled then INFO("backpack ignored by sort: " .. tostring(C.GetBackpackAutosortDisabled())) end
 	INFO(("%d moves would be made"):format(#moves))

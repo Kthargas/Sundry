@@ -257,11 +257,20 @@ local function SortExcluded(bag)
 	return false
 end
 
+-- Profession bags (herbs, enchanting, ...) only take their own kind of items: a normal item can not be moved
+-- into them, so they stay out of the junk sorting.
+local function SpecialBag(bag)
+	if bag == 0 or not (C and C.GetContainerNumFreeSlots) then return false end
+	local ok, _, family = pcall(C.GetContainerNumFreeSlots, bag)
+	return ok and type(family) == "number" and family ~= 0
+end
+M.SpecialBag = SpecialBag
+
 -- The slots Blizzard's sort fills, in its order (the reagent bag is sorted on its own and left out)
 local function SortSlots()
 	local list = {}
 	for bag = 0, NUM_BAG_SLOTS or 4 do
-		if not SortExcluded(bag) then
+		if not SortExcluded(bag) and not SpecialBag(bag) then
 			local n = C and C.GetContainerNumSlots and C.GetContainerNumSlots(bag) or 0
 			for slot = 1, n do list[#list + 1] = { bag = bag, slot = slot } end
 		end
@@ -302,14 +311,27 @@ local function PlanJunkSort()
 		if cats[i] == 3 then firstGrey = firstGrey or i lastGrey = i end
 		if cats[i] == 1 then firstOther = firstOther or i lastOther = i end
 	end
-	local reversed
+	-- the direction of Blizzard's sort: grey items sit at its end; without them the items are packed at its
+	-- start and the free slots at its end; only when neither tells, the "right to left" setting decides (on:
+	-- the sort starts with the backpack like Sundry's list, so the end is the last bag)
+	local reversed, how
+	local firstItem, lastItem, firstEmpty, lastEmpty
+	for i = 1, #places do
+		if cats[i] then firstItem = firstItem or i lastItem = i else firstEmpty = firstEmpty or i lastEmpty = i end
+	end
 	if firstGrey and firstOther then
-		reversed = lastGrey < firstOther and firstGrey < lastOther
+		reversed, how = lastGrey < firstOther and firstGrey < lastOther, "grey items"
+	elseif firstItem and firstEmpty and lastItem < firstEmpty then
+		reversed, how = false, "free slots at the end"
+	elseif firstItem and firstEmpty and firstItem > lastEmpty then
+		reversed, how = true, "free slots at the start"
 	elseif C.GetSortBagsRightToLeft then
 		local ok, value = pcall(C.GetSortBagsRightToLeft)
-		reversed = ok and value and true or false
+		reversed, how = not (ok and value), "setting"
+	else
+		reversed, how = false, "default"
 	end
-	info.reversed, info.firstGrey = reversed and true or false, firstGrey
+	info.reversed, info.firstGrey, info.how = reversed and true or false, firstGrey, how
 	if reversed then
 		local list, rcats = {}, {}
 		for i = #places, 1, -1 do list[#list + 1] = places[i] rcats[#rcats + 1] = cats[i] end
@@ -367,30 +389,44 @@ local function SortJunk()
 	sorting = nil
 	if not S:Get("bags", "sortJunk") or InCombatLockdown() or not next(S.db.loot.junkMark) then return end
 	local moves, info = PlanJunkSort()
-	S.Debug("sort: %d slots, %d junk list items, reversed=%s, first grey=%s, %d moves", info.slots, info.junk or 0,
-		tostring(info.reversed), tostring(info.firstGrey), #moves)
+	S.Debug("sort: %d slots, %d junk list items, reversed=%s (%s), first grey=%s, %d moves", info.slots, info.junk or 0,
+		tostring(info.reversed), tostring(info.how), tostring(info.firstGrey), #moves)
 	if #moves == 0 then return end
 	local started = GetTime()
 	local n = 0
+	local failed, waited = 0, 0
 	local function Step()
-		if InCombatLockdown() or GetCursorInfo() then return end
-		local move = moves[n]
-		if move and (Locked(move[1]) or Locked(move[2])) then C_Timer.After(0.05, Step) return end
-		n = n + 1
-		move = moves[n]
-		if not move then
-			S.Debug("sort: done in %.2f s", GetTime() - started)
+		if InCombatLockdown() or GetCursorInfo() then
+			S.Debug("sort: stopped (combat or something on the cursor)")
 			return
 		end
+		local move = moves[n + 1]
+		if not move then
+			S.Debug("sort: done in %.2f s, %d moves failed", GetTime() - started, failed)
+			return
+		end
+		-- both places of the next move must be free of the server's locks (the last move may still run)
+		if Locked(move[1]) or Locked(move[2]) then
+			waited = waited + 1
+			if waited < 100 then C_Timer.After(0.05, Step) return end
+			S.Debug("sort: %d:%d or %d:%d stays locked, stopped", move[1].bag, move[1].slot, move[2].bag, move[2].slot)
+			return
+		end
+		waited = 0
+		n = n + 1
 		S.Debug("sort: move %d:%d -> %d:%d", move[1].bag, move[1].slot, move[2].bag, move[2].slot)
 		C.PickupContainerItem(move[1].bag, move[1].slot)
 		C.PickupContainerItem(move[2].bag, move[2].slot)
 		if GetCursorInfo() then
-			S.Debug("sort: item stuck on the cursor, stopped")
-			ClearCursor()
+			-- the place did not take the item: put it back where it came from and stop, the rest of the plan
+			-- is built on this move
+			failed = failed + 1
+			C.PickupContainerItem(move[1].bag, move[1].slot)
+			if GetCursorInfo() then ClearCursor() end
+			S.Debug("sort: %d:%d did not take the item, put back and stopped", move[2].bag, move[2].slot)
 			return
 		end
-		C_Timer.After(0, Step)
+		C_Timer.After(0.05, Step)
 	end
 	Step()
 end
