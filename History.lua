@@ -337,6 +337,8 @@ end
 
 function H:Create()
 	local f = S.Kit.Window("History", L.HISTORY_TITLE, 540, 520)
+	-- opened from the bag window: the same window layer as the bags (Kit windows are DIALOG)
+	f:SetFrameStrata("MEDIUM")
 	self.frame = f
 
 	local search

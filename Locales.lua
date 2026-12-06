@@ -327,6 +327,7 @@ L.WELCOME_MINIMAP_TT = "Click: options. Mundi can collect it into its button win
 L.WELCOME_OPTIONS = "Open the options"
 L.WELCOME_OPTIONS_TT = "All features, one page per area."
 L.NEWS = {
+	"Fix: all bag windows share one window layer; the combined bag no longer stays in front of other windows.",
 	"Lists and History buttons in the bag window, next to the bank button.",
 	"Coin on junk: Blizzard's small gold coin marks what the automatic sale sells, in the bags, the bank and the bank view.",
 	"Own junk list: Alt + left click in the bags marks any item as junk (or keeps a grey one). Junk and keep list in a window.",
@@ -826,6 +827,7 @@ if GetLocale() == "deDE" then
 	L.WELCOME_OPTIONS = "Optionen öffnen"
 	L.WELCOME_OPTIONS_TT = "Alle Funktionen, eine Seite pro Bereich."
 	L.NEWS = {
+		"Fix: Alle Taschenfenster liegen auf einer Ebene; die kombinierte Tasche bleibt nicht mehr vor anderen Fenstern.",
 		"Listen- und Verlauf-Button im Taschenfenster, neben dem Bank-Button.",
 		"Münze auf Junk: Blizzards kleine Goldmünze zeigt, was der automatische Verkauf verkauft, in den Taschen, der Bank und der Bankansicht.",
 		"Eigene Junk-Liste: Alt + Linksklick in der Tasche macht jeden Gegenstand zu Junk (oder behält einen grauen). Junk- und Behalten-Liste in einem Fenster.",

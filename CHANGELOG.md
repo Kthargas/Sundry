@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1 - 2026-12-06
+
+- **Fix: bag windows in one layer.** Blizzard keeps the single bag windows in a shared holder, but the combined bag was a window of its own that raised itself each time it opened. So the single bags went behind other windows (auction house, Auctionator) while the combined bag sometimes stayed in front of them. Sundry now puts the combined bag into the same layer as the single bags: a click on a bag brings all bags to the front, a click on another window puts them behind it. Back to Blizzard's way when the Bags module is off.
+- The bank view, the list window and the history are normal windows now (same layer as the bags and Blizzard's panels) instead of floating above everything.
+
 ## 1.3.0 - 2026-12-01
 
 - **Coin on junk**: Blizzard's small gold coin (the one its bag window shows only at a merchant) sits on everything the automatic sale would sell, in the bag window, Blizzard's bank window and Sundry's bank view. On the Bags page, on by default. On junk the coin takes the place of the item level.
