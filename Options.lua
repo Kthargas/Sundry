@@ -272,6 +272,20 @@ function O:BuildTooltip(category, layout)
 	Header(layout, L.SECTION_UNITFRAMES)
 	Dep(self:Checkbox(category, "tooltip", "classColors", L.CLASS_COLORS, L.CLASS_COLORS_TT))
 	Dep(self:Checkbox(category, "tooltip", "hitText", L.HIT_TEXT, L.HIT_TEXT_TT))
+	Header(layout, L.SECTION_NAMES)
+	-- Blizzard's own setting: the colours need the friendly nameplates
+	local plates = self:Proxy(category, "FRIENDLY_PLATES", Settings.VarType.Boolean, L.FRIENDLY_PLATES, false,
+		function() return S.FriendlyPlatesShown() end,
+		function(value) S.ShowFriendlyPlates(value) end)
+	Dep(Settings.CreateCheckbox(category, plates, L.FRIENDLY_PLATES_TT))
+	local names = Dep(self:Checkbox(category, "tooltip", "nameColors", L.NAME_COLORS, L.NAME_COLORS_TT))
+	local function Coloring() return S.db.tooltip.nameColors end
+	for _, entry in ipairs({
+		{ "nameGroup", L.NAME_GROUP }, { "nameFriend", L.NAME_FRIEND }, { "nameGuild", L.NAME_GUILD }, { "nameOther", L.NAME_OTHER },
+	}) do
+		Dep(self:Dropdown(category, "tooltip", entry[1], entry[2], nil, S.NAME_COLOR_LIST), names, Coloring)
+	end
+	Dep(self:Checkbox(category, "tooltip", "nameOnly", L.NAME_ONLY, L.NAME_ONLY_TT), names, Coloring)
 end
 
 function O:BuildChat(category, layout)
