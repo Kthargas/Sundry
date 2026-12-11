@@ -23,7 +23,6 @@ Bags.lua
 Inventory.lua
 Bars.lua
 Tooltip.lua
-Names.lua
 Chat.lua
 Auto.lua
 Misc.lua
