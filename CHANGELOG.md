@@ -2,7 +2,8 @@
 
 ## 1.4.0 - 2026-12-11
 
-- **Coloured names over players** (Tooltip & unit frames page): names on the nameplates of friendly players get a colour by who they are: group and raid (green), friends (purple), guild (light blue), everyone else (unchanged). Each colour can be chosen, including class colour. A switch next to it turns on Blizzard's friendly nameplates, which the colours need, and "Only the name" hides their health bar. In dungeons, raids, battlegrounds and arenas the game keeps friendly nameplates closed to addons, so the names keep Blizzard's colour there.
+- **Coloured names over players** (Tooltip & unit frames page): names on the nameplates of friendly players get a colour by who they are: group and raid (green), friends (purple), guild (light blue), everyone else (unchanged). Each colour can be chosen, including class colour. A switch next to it turns on Blizzard's friendly nameplates, which the colours need, and "Only the name" uses the game's own names-only setting for friendly players. In dungeons, raids, battlegrounds and arenas the game keeps friendly nameplates closed to addons, so the names keep Blizzard's colour there.
+- `/sundry names` lists what Sundry sees on the nameplates around you (for bug reports).
 
 ## 1.3.1 - 2026-12-06
 

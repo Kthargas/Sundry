@@ -59,7 +59,12 @@ end
 local function Category(unit)
 	if not unit or S.IsSecret(unit) or not UnitExists(unit) then return nil end
 	if not Call(UnitIsPlayer, unit) or Call(UnitIsUnit, unit, "player") then return nil end
-	if not Call(UnitIsFriend, "player", unit) then return nil end
+	local friend = Call(UnitIsFriend, "player", unit)
+	if friend == nil then
+		local reaction = Call(UnitReaction, unit, "player")
+		friend = reaction and reaction >= 5
+	end
+	if not friend then return nil end
 	if Call(UnitInParty, unit) or Call(UnitInRaid, unit) then return "nameGroup" end
 	if IsFriend(unit) then return "nameFriend" end
 	if Call(UnitIsInMyGuild, unit) then return "nameGuild" end
@@ -102,6 +107,7 @@ local function HealthBar(uf)
 	return uf.HealthBarsContainer or uf.healthBar
 end
 
+local HasOnlyNameCVar   -- set below, with the other nameplate settings
 local painting = false   -- our own SetVertexColor call, not Blizzard's
 local Paint
 
@@ -147,7 +153,7 @@ function Paint(uf)
 	-- only the name over friendly players: their health bar fades out
 	local bar = HealthBar(uf)
 	if bar and bar.SetAlpha then
-		local hide = field and S:Get("tooltip", "nameOnly") and true or false
+		local hide = field and not HasOnlyNameCVar() and S:Get("tooltip", "nameOnly") and true or false
 		if hide then
 			bar.sundryHidden = true
 			bar:SetAlpha(0)
@@ -170,21 +176,84 @@ end
 S.PaintNames = PaintAll
 
 ------------------------------------------------------------------------
--- Blizzard's friendly nameplates (the names over friendly players need them)
+-- Blizzard's friendly nameplates (the names over friendly players need them). Forever and newer clients
+-- call the setting "nameplateShowFriendlyPlayers", older ones "nameplateShowFriends".
 ------------------------------------------------------------------------
+local function CVarExists(name)
+	local get = C_CVar and C_CVar.GetCVar or GetCVar
+	local ok, value = pcall(get, name)
+	return ok and value ~= nil
+end
+
+local function PlatesCVar()
+	if CVarExists("nameplateShowFriendlyPlayers") then return "nameplateShowFriendlyPlayers" end
+	return "nameplateShowFriends"
+end
+
+-- "Only the name": the client's own setting where it has one, otherwise Sundry fades the health bar.
+local ONLY_NAME = "nameplateShowOnlyNameForFriendlyPlayerUnits"
+function HasOnlyNameCVar() return CVarExists(ONLY_NAME) end
+
 function S.FriendlyPlatesShown()
-	return GetCVar and GetCVar("nameplateShowFriends") == "1"
+	return GetCVar(PlatesCVar()) == "1"
 end
 
 function S.ShowFriendlyPlates(show)
 	S.AfterCombat("friendlyPlates", function()
-		pcall(SetCVar, "nameplateShowFriends", show and 1 or 0)
+		pcall(SetCVar, PlatesCVar(), show and 1 or 0)
 	end)
+end
+
+local function ApplyOnlyName()
+	if not HasOnlyNameCVar() then return end
+	local want = S:Get("tooltip", "nameColors") and S:Get("tooltip", "nameOnly")
+	S.AfterCombat("onlyName", function()
+		if want then
+			if S.char.onlyNameDefault == nil then S.char.onlyNameDefault = GetCVar(ONLY_NAME) end
+			pcall(SetCVar, ONLY_NAME, 1)
+		elseif S.char.onlyNameDefault ~= nil then
+			pcall(SetCVar, ONLY_NAME, S.char.onlyNameDefault)
+			S.char.onlyNameDefault = nil
+		end
+	end)
+end
+
+-- /sundry names: what Sundry sees on the nameplates around you (for bug reports).
+function S.NamesReport()
+	S.Print(("%s = %s, %s = %s"):format(PlatesCVar(), tostring(GetCVar(PlatesCVar())),
+		ONLY_NAME, HasOnlyNameCVar() and tostring(GetCVar(ONLY_NAME)) or "-"))
+	S.Print(("module %s, colours %s, in instance %s"):format(tostring(S:IsEnabled("tooltip")),
+		tostring(S.db.tooltip.nameColors), tostring((IsInInstance()))))
+	local count = 0
+	for i = 1, 40 do
+		local unit = "nameplate" .. i
+		if UnitExists(unit) then
+			count = count + 1
+			local name = Call(UnitName, unit) or "?"
+			local ok, plate = pcall(C_NamePlate.GetNamePlateForUnit, unit, issecure and issecure() or false)
+			local state
+			if not ok or not plate then state = "no plate (closed to addons)"
+			elseif plate:IsForbidden() then state = "forbidden"
+			else
+				local uf = plate.UnitFrame
+				local fs = uf and NameText(uf)
+				state = ("frame %s, name text %s, unit %s"):format(tostring(uf ~= nil), tostring(fs ~= nil),
+					tostring(uf and uf.unit))
+			end
+			S.Print(("%s %s: %s; %s"):format(unit, name, tostring(Category(unit)), state))
+		end
+	end
+	if count == 0 then S.Print("no nameplates around") end
 end
 
 ------------------------------------------------------------------------
 S:On("PLAYER_LOGIN", function()
-	S:AlsoApply("tooltip", PaintAll)
+	S:AlsoApply("tooltip", function() ApplyOnlyName(); PaintAll() end)
+	ApplyOnlyName()
+	-- the colours need the friendly nameplates: say so once per session when they are off
+	if S:Get("tooltip", "nameColors") and not S.FriendlyPlatesShown() then
+		C_Timer.After(5, function() S.Print(L.NAMES_PLATES_OFF) end)
+	end
 	S.Hook("CompactUnitFrame_UpdateName", function(frame)
 		if frame and frame.unit and not S.IsSecret(frame.unit) and type(frame.unit) == "string"
 			and frame.unit:find("^nameplate") then

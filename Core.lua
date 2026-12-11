@@ -467,6 +467,7 @@ local COMMANDS = {
 	{ "profiles", L.CMD_PROFILES },
 	{ "setup", L.CMD_SETUP },
 	{ "test", L.CMD_TEST },
+	{ "names", L.CMD_NAMES },
 	{ "reset", L.CMD_RESET },
 }
 
@@ -504,6 +505,8 @@ SlashCmdList.SUNDRY = function(msg)
 		S.modules.chat:KeywordCommand(rest)
 	elseif cmd == "test" then
 		S.SelfTest()
+	elseif cmd == "names" then
+		S.NamesReport()
 	elseif cmd == "debug" then
 		S.root.debug = not S.root.debug
 		S.debugOn = S.root.debug or (S.version or ""):find("test", 1, true) ~= nil

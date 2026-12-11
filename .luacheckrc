@@ -289,4 +289,7 @@ read_globals = {
 	"UnitInRaid",
 	"UnitIsFriend",
 	"UnitIsInMyGuild",
+	"C_CVar",
+	"IsInInstance",
+	"UnitReaction",
 }
