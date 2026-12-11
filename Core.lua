@@ -45,8 +45,6 @@ local defaults = {
 		cursor = false, combatHide = false, combatModifier = "SHIFT",
 		classColor = true, target = true, healthBar = true, ids = false,
 		classColors = false, hitText = true,
-		nameColors = true, nameGroup = "GREEN", nameFriend = "PURPLE", nameGuild = "LIGHTBLUE", nameOther = "KEEP",
-		nameOnly = false,
 	},
 	chat = {
 		arrowKeys = true, keepHistory = true, historySize = 50,
