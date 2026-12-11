@@ -349,6 +349,7 @@ L.WELCOME_MINIMAP_TT = "Click: options. Mundi can collect it into its button win
 L.WELCOME_OPTIONS = "Open the options"
 L.WELCOME_OPTIONS_TT = "All features, one page per area."
 L.NEWS = {
+	"Coloured names over players: group, friends, guild and other friendly players each get a colour on their nameplates (Tooltip & unit frames page).",
 	"Fix: all bag windows share one window layer; the combined bag no longer stays in front of other windows.",
 	"Lists and History buttons in the bag window, next to the bank button.",
 	"Coin on junk: Blizzard's small gold coin marks what the automatic sale sells, in the bags, the bank and the bank view.",
@@ -871,6 +872,7 @@ if GetLocale() == "deDE" then
 	L.WELCOME_OPTIONS = "Optionen öffnen"
 	L.WELCOME_OPTIONS_TT = "Alle Funktionen, eine Seite pro Bereich."
 	L.NEWS = {
+		"Farbige Namen über Spielern: Gruppe, Freunde, Gilde und andere freundliche Spieler bekommen je eine Farbe auf ihren Namensplaketten (Seite Tooltip & Einheitenrahmen).",
 		"Fix: Alle Taschenfenster liegen auf einer Ebene; die kombinierte Tasche bleibt nicht mehr vor anderen Fenstern.",
 		"Listen- und Verlauf-Button im Taschenfenster, neben dem Bank-Button.",
 		"Münze auf Junk: Blizzards kleine Goldmünze zeigt, was der automatische Verkauf verkauft, in den Taschen, der Bank und der Bankansicht.",

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.0 - 2026-12-11
 
 - **Coloured names over players** (Tooltip & unit frames page): names on the nameplates of friendly players get a colour by who they are: group and raid (green), friends (purple), guild (light blue), everyone else (unchanged). Each colour can be chosen, including class colour. A switch next to it turns on Blizzard's friendly nameplates, which the colours need, and "Only the name" hides their health bar. In dungeons, raids, battlegrounds and arenas the game keeps friendly nameplates closed to addons, so the names keep Blizzard's colour there.
 
