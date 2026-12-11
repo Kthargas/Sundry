@@ -67,10 +67,6 @@ everything that acts on its own (automation) starts off.
 - At the mouse, hidden in combat (a key shows it anyway), class coloured names, the unit's target, health bar,
   item and spell IDs.
 - Class coloured health bars and the combat text on the portraits.
-- **Coloured names over players**: group, friends, guild and other friendly players each get a colour (or their
-  class colour), optionally without the health bar. This works on the nameplates of friendly players (switch on the
-  same page); the name the game draws without a nameplate cannot be changed by addons, and in dungeons, raids,
-  battlegrounds and arenas the game closes friendly nameplates to addons.
 
 ### Chat & messages
 - **Arrow keys walk through what you sent**, without Alt, and the sent messages survive a reload or logout.

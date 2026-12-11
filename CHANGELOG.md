@@ -1,9 +1,5 @@
 # Changelog
 
-## Unreleased
-
-- **Coloured names over players** (Tooltip & unit frames page): names on the nameplates of friendly players get a colour by who they are: group and raid (green), friends (purple), guild (light blue), everyone else (unchanged). Each colour can be chosen, including class colour. A switch next to it turns on Blizzard's friendly nameplates, which the colours need, and "Only the name" hides their health bar. In dungeons, raids, battlegrounds and arenas the game keeps friendly nameplates closed to addons, so the names keep Blizzard's colour there.
-
 ## 1.3.1 - 2026-12-06
 
 - **Fix: bag windows in one layer.** Blizzard keeps the single bag windows in a shared holder, but the combined bag was a window of its own that raised itself each time it opened. So the single bags went behind other windows (auction house, Auctionator) while the combined bag sometimes stayed in front of them. Sundry now puts the combined bag into the same layer as the single bags: a click on a bag brings all bags to the front, a click on another window puts them behind it. Back to Blizzard's way when the Bags module is off.
