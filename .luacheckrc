@@ -281,4 +281,12 @@ read_globals = {
 	"GetMerchantNumItems",
 	"GetItemCount",
 	"AutoLootMailItem",
+	-- coloured names over players (Names.lua)
+	"C_NamePlate",
+	"issecure",
+	"UnitGUID",
+	"UnitInParty",
+	"UnitInRaid",
+	"UnitIsFriend",
+	"UnitIsInMyGuild",
 }
