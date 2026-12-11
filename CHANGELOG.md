@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Coloured names over players** (Tooltip & unit frames page): names on the nameplates of friendly players get a colour by who they are: group and raid (green), friends (purple), guild (light blue), everyone else (unchanged). Each colour can be chosen, including class colour. A switch next to it turns on Blizzard's friendly nameplates, which the colours need, and "Only the name" hides their health bar. In dungeons, raids, battlegrounds and arenas the game keeps friendly nameplates closed to addons, so the names keep Blizzard's colour there.
+
 ## 1.3.0 - 2026-12-01
 
 - **Coin on junk**: Blizzard's small gold coin (the one its bag window shows only at a merchant) sits on everything the automatic sale would sell, in the bag window, Blizzard's bank window and Sundry's bank view. On the Bags page, on by default. On junk the coin takes the place of the item level.
