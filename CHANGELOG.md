@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4.0 - 2026-12-12
+
+- **Auction price in the item tooltip**: the lowest buyout Sundry has seen at the auction house, with how long ago (times the stack when there is one). Sundry notes the prices while you browse or search the auction house, per realm and faction; nothing is scanned, bought or posted on its own. Prices older than two weeks are forgotten. With Auctionator installed, its price is used. Tooltip page, can be switched off.
+- **Quest experience in the quest log**: the tooltip of a quest shows the experience it gives and what share of your level that is, and the experience of all quests in your log together. Not at the highest level. Tooltip page, can be switched off.
+- **Buff reminder**: out of combat, icons at the top of the screen show what is missing: your own class buffs (Arcane Intellect, Fortitude, Mark of the Wild, a blessing, Battle Shout in a group, Demon Skin or Armor, Inner Fire, Lightning Shield), poison or weapon imbue on your weapon (Rogues and Shamans from level 20), and Hunter ammunition below 200. A click on a buff casts it. Hidden in combat. Misc page, can be switched off.
+
+## 1.3.1 - 2026-12-06
+
+- **Fix: bag windows in one layer.** Blizzard keeps the single bag windows in a shared holder, but the combined bag was a window of its own that raised itself each time it opened. So the single bags went behind other windows (auction house, Auctionator) while the combined bag sometimes stayed in front of them. Sundry now puts the combined bag into the same layer as the single bags: a click on a bag brings all bags to the front, a click on another window puts them behind it. Back to Blizzard's way when the Bags module is off.
+- The bank view, the list window and the history are normal windows now (same layer as the bags and Blizzard's panels) instead of floating above everything.
+
 ## 1.3.0 - 2026-12-01
 
 - **Coin on junk**: Blizzard's small gold coin (the one its bag window shows only at a merchant) sits on everything the automatic sale would sell, in the bag window, Blizzard's bank window and Sundry's bank view. On the Bags page, on by default. On junk the coin takes the place of the item level.

@@ -477,7 +477,46 @@ function M:Init()
 	S:On("BAG_UPDATE", function() lastChange = GetTime() end)
 end
 
+------------------------------------------------------------------------
+-- Window layer: Blizzard keeps every single bag window in one shared holder (ContainerFrameContainer, a
+-- toplevel frame), but the combined bag hangs on UIParent as an own toplevel window. That is why the
+-- single bags went behind other windows (auction house, Auctionator) while the combined bag sometimes
+-- stayed in front of them. Sundry puts the combined bag into the same holder: all bag windows share one
+-- layer in the normal window strata, a click on any of them brings all bags to the front, a click on
+-- another window puts them behind it. Off again with the Bags module.
+------------------------------------------------------------------------
+local layer = {}         -- what the combined bag had before: parent, toplevel
+
+local function SetLayer(join)
+	local combined, holder = ContainerFrameCombinedBags, _G.ContainerFrameContainer
+	if not combined or not holder or holder == combined then return end
+	if InCombatLockdown() and combined:IsProtected() then
+		S.AfterCombat("bagLayer", function() SetLayer(join) end)
+		return
+	end
+	if join then
+		if combined:GetParent() == holder then return end
+		layer.parent = layer.parent or combined:GetParent()
+		layer.toplevel = combined:IsToplevel()
+		-- keep the window where it is on the screen (the holder covers the screen like UIParent)
+		local scale = combined:GetScale()
+		combined:SetParent(holder)
+		combined:SetScale(scale)
+		combined:SetToplevel(false)
+		combined:SetFrameStrata(holder:GetFrameStrata())
+		S.Debug("bags: combined bag joins the layer of the single bags")
+	elseif layer.parent and combined:GetParent() == holder then
+		local scale = combined:GetScale()
+		combined:SetParent(layer.parent)
+		combined:SetScale(scale)
+		combined:SetToplevel(layer.toplevel and true or false)
+		combined:SetFrameStrata("MEDIUM")
+		layer.parent = nil
+	end
+end
+
 function M:Apply()
+	SetLayer(S:IsEnabled("bags"))
 	if not S:Get("bags", "reagentDock") then Undock(FindReagentFrame()) end
 	-- give the layout back to Blizzard when filling from the top is switched off
 	if not S:Get("bags", "fillTop") then

@@ -55,6 +55,7 @@ everything that acts on its own (automation) starts off.
 - **Bank view** (button in the bag window or `/sundry bank`): the bank of every character as it was the last
   time it was open, their bags, the warband bank (where there is one) and the gold of all characters, with a
   **search over all characters**.
+- **Auction price in the item tooltip**: the lowest buyout seen while you browsed the auction house (or Auctionator's), and **quest experience** in the quest log's tooltips.
 - **Item count of all characters in the tooltip** (bags, bank, mailbox and equipped), gold of all characters on the money in the bag
   window and the **junk value** of all characters, item level, a glow for new items and Blizzard's junk coin on junk on the bag slots, reagents into the bank when it opens (optional).
 
@@ -94,6 +95,7 @@ everything that acts on its own (automation) starts off.
 - **Flight time bar**: where you are flying and how long it still takes (each route is measured on its first
   flight, routes not flown yet are estimated from their length); the flight map shows the time in the tooltip of
   each destination.
+- **Buff reminder** out of combat: missing class buffs (a click casts them), poison or weapon imbue, low ammunition.
 - Larger camera distance, a screenshot on level up, muted sounds from a list, `/rl`.
 
 ### More

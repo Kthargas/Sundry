@@ -321,6 +321,8 @@ end
 ------------------------------------------------------------------------
 function UI:Create()
 	local f = S.Kit.Window("Restock", L.RESTOCK_LIST, 380, 500)
+	-- opened from the bag window: the same window layer as the bags (Kit windows are DIALOG)
+	f:SetFrameStrata("MEDIUM")
 	self.frame = f
 	f:HookScript("OnDragStop", function() f.moved = true end)
 
