@@ -158,6 +158,25 @@ L.TT_TARGET_TT = "Adds a line with whom the unit is targeting."
 L.TT_HEALTH = "Health bar"
 L.TT_IDS = "Item and spell IDs"
 L.TT_IDS_TT = "Useful for lists like the muted sounds or the items that are never sold."
+L.TT_PRICE = "Auction price"
+L.TT_PRICE_TT = "The lowest buyout Sundry has seen at the auction house for the item, with how long ago (times the stack when there is one). Sundry notes prices while you browse or search the auction house, per realm and faction. With Auctionator installed its price is used."
+L.TT_QUEST_XP = "Quest experience in the quest log"
+L.TT_QUEST_XP_TT = "The tooltip of a quest in the quest log shows the experience it gives, what share of your level that is, and the experience of all quests in your log together."
+L.PRICE_AUCTION = "Auction"
+L.PRICE_STACK = "%s (%d)"
+L.PRICE_NOW = "today"
+L.PRICE_HOURS = "%d h ago"
+L.PRICE_DAYS = "%d d ago"
+L.QUEST_XP = "Experience"
+L.QUEST_XP_ALL = "All quests in the log"
+L.SECTION_REMINDER = "Reminder"
+L.REMINDER = "Buff reminder"
+L.REMINDER_TT = "Out of combat, icons at the top of the screen show what is missing: your own class buffs (Arcane Intellect, Fortitude, Mark of the Wild, blessing, Battle Shout in a group, Demon Armor, Inner Fire, Lightning Shield ...), poison or weapon imbue on your weapon, and Hunter ammunition below 200. A click casts the buff."
+L.REMIND_BUFF = "%s is missing"
+L.REMIND_POISON = "No poison on your weapon"
+L.REMIND_IMBUE = "No imbue on your weapon"
+L.REMIND_AMMO = "Only %d arrows or bullets left"
+L.REMIND_CLICK = "Click to cast"
 L.TARGET_LINE = "Target: %s"
 L.TARGET_YOU = ">> YOU <<"
 L.ITEM_ID = "Item ID"
@@ -327,16 +346,9 @@ L.WELCOME_MINIMAP_TT = "Click: options. Mundi can collect it into its button win
 L.WELCOME_OPTIONS = "Open the options"
 L.WELCOME_OPTIONS_TT = "All features, one page per area."
 L.NEWS = {
-	"Fix: all bag windows share one window layer; the combined bag no longer stays in front of other windows.",
-	"Lists and History buttons in the bag window, next to the bank button.",
-	"Coin on junk: Blizzard's small gold coin marks what the automatic sale sells, in the bags, the bank and the bank view.",
-	"Own junk list: Alt + left click in the bags marks any item as junk (or keeps a grey one). Junk and keep list in a window.",
-	"Restock list window: drag items in, set amounts, take over another character's list; Alt + right click in the bags adds items.",
-	"Restock from the bank first, and a warning when an item of the list runs low.",
-	"History of sales, purchases, trades, mail and repairs for all characters (/sundry history), with a trade report in the chat.",
-	"Keyword alert in the chat (with a sound) and an optional spam filter.",
-	"Recipient list in the mailbox: your characters, players you grouped with lately and your friends.",
-	"Junk value of all characters in the gold tooltip and durability in percent on the character window.",
+	"Auction price in the item tooltip: the lowest buyout Sundry has seen while you browsed the auction house (or Auctionator's).",
+	"Quest experience in the quest log's tooltips, also for all quests together.",
+	"Buff reminder: icons for missing class buffs, poison or weapon imbue and low ammunition; a click casts the buff.",
 }
 L.CMD_RL = "reload the UI"
 L.INSPECT_NONE = "There is no clickable frame under the mouse."
@@ -666,6 +678,25 @@ if GetLocale() == "deDE" then
 	L.TT_HEALTH = "Gesundheitsbalken"
 	L.TT_IDS = "Gegenstands- und Zauber-IDs"
 	L.TT_IDS_TT = "Praktisch für Listen wie stumme Sounds oder Gegenstände, die nie verkauft werden."
+	L.TT_PRICE = "Auktionspreis"
+	L.TT_PRICE_TT = "Der niedrigste Sofortkaufpreis, den Sundry im Auktionshaus für den Gegenstand gesehen hat, und wie lange das her ist (mal dem Stapel, wenn es einer ist). Sundry merkt sich die Preise, während du im Auktionshaus stöberst oder suchst, je Realm und Fraktion. Ist Auctionator installiert, wird dessen Preis genommen."
+	L.TT_QUEST_XP = "Quest-Erfahrung im Questlog"
+	L.TT_QUEST_XP_TT = "Der Tooltip einer Quest im Questlog zeigt, wie viel Erfahrung sie bringt, welcher Anteil deiner Stufe das ist, und die Erfahrung aller Quests im Log zusammen."
+	L.PRICE_AUCTION = "Auktion"
+	L.PRICE_STACK = "%s (%d)"
+	L.PRICE_NOW = "heute"
+	L.PRICE_HOURS = "vor %d Std."
+	L.PRICE_DAYS = "vor %d Tagen"
+	L.QUEST_XP = "Erfahrung"
+	L.QUEST_XP_ALL = "Alle Quests im Log"
+	L.SECTION_REMINDER = "Erinnerung"
+	L.REMINDER = "Buff-Erinnerung"
+	L.REMINDER_TT = "Außerhalb des Kampfes zeigen Symbole oben am Bildschirm, was fehlt: deine eigenen Klassenbuffs (Arkane Intelligenz, Seelenstärke, Mal der Wildnis, Segen, Schlachtruf in der Gruppe, Dämonenrüstung, Inneres Feuer, Blitzschlagschild ...), Gift oder Waffenverzauberung auf deiner Waffe und Jäger-Munition unter 200. Ein Klick wirkt den Buff."
+	L.REMIND_BUFF = "%s fehlt"
+	L.REMIND_POISON = "Kein Gift auf deiner Waffe"
+	L.REMIND_IMBUE = "Keine Verzauberung auf deiner Waffe"
+	L.REMIND_AMMO = "Nur noch %d Pfeile oder Kugeln"
+	L.REMIND_CLICK = "Klicken zum Wirken"
 	L.TARGET_LINE = "Ziel: %s"
 	L.TARGET_YOU = ">> DU <<"
 	L.ITEM_ID = "Gegenstands-ID"
@@ -827,16 +858,9 @@ if GetLocale() == "deDE" then
 	L.WELCOME_OPTIONS = "Optionen öffnen"
 	L.WELCOME_OPTIONS_TT = "Alle Funktionen, eine Seite pro Bereich."
 	L.NEWS = {
-		"Fix: Alle Taschenfenster liegen auf einer Ebene; die kombinierte Tasche bleibt nicht mehr vor anderen Fenstern.",
-		"Listen- und Verlauf-Button im Taschenfenster, neben dem Bank-Button.",
-		"Münze auf Junk: Blizzards kleine Goldmünze zeigt, was der automatische Verkauf verkauft, in den Taschen, der Bank und der Bankansicht.",
-		"Eigene Junk-Liste: Alt + Linksklick in der Tasche macht jeden Gegenstand zu Junk (oder behält einen grauen). Junk- und Behalten-Liste in einem Fenster.",
-		"Fenster für die Nachkaufliste: Gegenstände hineinziehen, Mengen einstellen, Liste eines anderen Charakters übernehmen; Alt + Rechtsklick in der Tasche nimmt auf.",
-		"Nachkaufen zuerst aus der Bank, und eine Warnung, wenn ein Gegenstand der Liste knapp wird.",
-		"Verlauf von Verkäufen, Käufen, Handel, Post und Reparaturen aller Charaktere (/sundry history), mit Handelsbericht im Chat.",
-		"Stichwort-Alarm im Chat (mit Ton) und ein schaltbarer Spamfilter.",
-		"Empfängerliste im Briefkasten: deine Charaktere, Mitspieler der letzten Gruppen und deine Freunde.",
-		"Junk-Wert aller Charaktere im Gold-Tooltip und Haltbarkeit in Prozent im Charakterfenster.",
+		"Auktionspreis im Gegenstands-Tooltip: der niedrigste Sofortkauf, den Sundry beim Stöbern im Auktionshaus gesehen hat (oder der von Auctionator).",
+		"Quest-Erfahrung in den Tooltips des Questlogs, auch für alle Quests zusammen.",
+		"Buff-Erinnerung: Symbole für fehlende Klassenbuffs, Gift oder Waffenverzauberung und wenig Munition; ein Klick wirkt den Buff.",
 	}
 	L.CMD_RL = "Oberfläche neu laden"
 	L.INSPECT_NONE = "Unter der Maus ist kein anklickbarer Rahmen."

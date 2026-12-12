@@ -44,7 +44,7 @@ local defaults = {
 	tooltip = {
 		cursor = false, combatHide = false, combatModifier = "SHIFT",
 		classColor = true, target = true, healthBar = true, ids = false,
-		classColors = false, hitText = true,
+		classColors = false, hitText = true, auctionPrice = true, questXP = true,
 	},
 	chat = {
 		arrowKeys = true, keepHistory = true, historySize = 50,
@@ -62,7 +62,7 @@ local defaults = {
 	},
 	misc = {
 		camera = false, cameraFactor = 2.6, reload = true, levelShot = false, mute = false, muted = {},
-		flightBar = true,
+		flightBar = true, reminder = true,
 	},
 }
 S.defaults = defaults
