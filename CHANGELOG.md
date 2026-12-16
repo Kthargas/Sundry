@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.2 - 2026-12-16
+
+- **Buff reminder off by default.** It is switched off once when you update, also if it was on; switch it on again on the Camera, sound & travel page (Reminder) if you want it.
+
 ## 1.4.1 - 2026-12-12
 
 - Options, Actions page: a description that wraps to several lines no longer runs into the next row; each row is now as tall as its text.
