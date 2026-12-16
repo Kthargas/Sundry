@@ -387,10 +387,13 @@ function O:CreateActionsPanel()
 		if desc then
 			local d = content:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
 			d:SetPoint("TOPLEFT", fs, "BOTTOMLEFT", 0, -6)
-			d:SetPoint("RIGHT", button, "LEFT", -12, 0)
+			-- fixed width (up to the button), so the text's real height is known at once and the next row
+			-- starts below it, however many lines it wraps to
+			d:SetWidth(300 - 37 - 12)
 			d:SetJustifyH("LEFT")
 			d:SetText(desc)
-			y = y - 52
+			local h = (fs:GetStringHeight() or 14) + 6 + (d:GetStringHeight() or 14)
+			y = y - math.max(36, math.ceil(h) + 16)
 		else
 			y = y - 36
 		end

@@ -62,7 +62,7 @@ local defaults = {
 	},
 	misc = {
 		camera = false, cameraFactor = 2.6, reload = true, levelShot = false, mute = false, muted = {},
-		flightBar = true, reminder = true,
+		flightBar = true, reminder = false, reminderOff = true,
 	},
 }
 S.defaults = defaults
@@ -291,6 +291,12 @@ local function Migrate(db)
 				end
 			end
 		end
+	end
+	-- 1.4.2: the buff reminder starts off (it was on in 1.4.0); switched off once in profiles from before,
+	-- reminderOff marks that this was done, so a reminder switched on again stays on.
+	if type(db.misc) == "table" and not db.misc.reminderOff then
+		db.misc.reminder = false
+		db.misc.reminderOff = true
 	end
 	if type(db.bars) == "table" then db.bars.microStyle = nil end
 	if type(db.bags) == "table" then db.bags.bagStyle = nil end

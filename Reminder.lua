@@ -9,7 +9,7 @@ S:RegisterModule("reminder", M)
 --   Lightning Shield, Aspect, Seal ...), only the ones you know;
 -- * a weapon enchant for Rogues (poison) and Shamans (weapon imbue);
 -- * Hunter ammunition running low.
--- A click on an icon casts the buff (secure button, set up out of combat only). Settings: S.db.misc.reminder.
+-- A click on an icon casts the buff (secure button, set up out of combat only). Settings: S.db.misc.reminder (off by default since 1.4.2).
 
 local SIZE, GAP = 32, 6
 local AMMO_LOW = 200

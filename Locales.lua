@@ -346,6 +346,8 @@ L.WELCOME_MINIMAP_TT = "Click: options. Mundi can collect it into its button win
 L.WELCOME_OPTIONS = "Open the options"
 L.WELCOME_OPTIONS_TT = "All features, one page per area."
 L.NEWS = {
+	"The buff reminder is off by default now; switch it on in the options (Camera, sound & travel page) if you want it.",
+	"Actions page in the options: long descriptions no longer overlap the next row.",
 	"Auction price in the item tooltip: the lowest buyout Sundry has seen while you browsed the auction house (or Auctionator's).",
 	"Quest experience in the quest log's tooltips, also for all quests together.",
 	"Buff reminder: icons for missing class buffs, poison or weapon imbue and low ammunition; a click casts the buff.",
@@ -858,6 +860,8 @@ if GetLocale() == "deDE" then
 	L.WELCOME_OPTIONS = "Optionen öffnen"
 	L.WELCOME_OPTIONS_TT = "Alle Funktionen, eine Seite pro Bereich."
 	L.NEWS = {
+		"Die Buff-Erinnerung ist jetzt standardmäßig aus; du kannst sie in den Optionen einschalten (Seite Kamera, Sound & Reisen).",
+		"Aktionen-Seite in den Optionen: lange Beschreibungen überlappen die nächste Zeile nicht mehr.",
 		"Auktionspreis im Gegenstands-Tooltip: der niedrigste Sofortkauf, den Sundry beim Stöbern im Auktionshaus gesehen hat (oder der von Auctionator).",
 		"Quest-Erfahrung in den Tooltips des Questlogs, auch für alle Quests zusammen.",
 		"Buff-Erinnerung: Symbole für fehlende Klassenbuffs, Gift oder Waffenverzauberung und wenig Munition; ein Klick wirkt den Buff.",
