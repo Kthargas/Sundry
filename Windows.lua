@@ -51,11 +51,15 @@ local ON_DEMAND = {
 	Blizzard_TimeManager = { "TimeManagerFrame" },
 	Blizzard_ItemSocketingUI = { "ItemSocketingFrame" },
 	Blizzard_ItemUpgradeUI = { "ItemUpgradeFrame" },
-	Blizzard_BarbershopUI = { "BarberShopFrame" },
 	Blizzard_WorldMap = { "WorldMapFrame" },
 	Blizzard_Settings = { "SettingsPanel" },
 	Blizzard_Settings_Shared = { "SettingsPanel" },
 }
+
+-- Full screen windows that must stay Blizzard's: the barber shop covers the whole screen, rotates the
+-- character on a drag and zooms with the mouse wheel. Moving or scaling it pushed its buttons (Accept)
+-- off the screen. Positions saved for them by older versions are dropped.
+local NEVER = { "BarberShopFrame" }
 
 local managed = {}       -- name -> frame
 local session = {}       -- positions while "remember" is set to this session only
@@ -312,6 +316,10 @@ function M:Apply()
 	if self.initialized then UpdateBagHandles() end
 	if not S:IsEnabled("windows") or self.initialized then return end
 	self.initialized = true
+	for _, name in ipairs(NEVER) do
+		S.root.windows[name] = nil
+		S.char.windows[name] = nil
+	end
 	for _, name in ipairs(ALWAYS) do Manage(name) end
 	for _, name in ipairs(BAGS) do Manage(name) end
 	for addon, names in pairs(ON_DEMAND) do

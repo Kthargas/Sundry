@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.4.3 - 2026-12-20
+
+- **Fix: barber shop.** Sundry treated the barber shop like a normal window: a drag to turn your character moved the whole screen, Ctrl + mouse wheel changed its size, and that was kept for the next visit. So the barber shop could open too large or shifted, with the Accept button out of reach. Sundry leaves the barber shop to Blizzard now and forgets what it had saved for it.
+
+## 1.4.2 - 2026-12-16
+
+- **Buff reminder off by default.** It is switched off once when you update, also if it was on; switch it on again on the Camera, sound & travel page (Reminder) if you want it.
+
+## 1.4.1 - 2026-12-12
+
+- Options, Actions page: a description that wraps to several lines no longer runs into the next row; each row is now as tall as its text.
+
 ## 1.4.0 - 2026-12-12
 
 - **Auction price in the item tooltip**: the lowest buyout Sundry has seen at the auction house, with how long ago (times the stack when there is one). Sundry notes the prices while you browse or search the auction house, per realm and faction; nothing is scanned, bought or posted on its own. Prices older than two weeks are forgotten. With Auctionator installed, its price is used. Tooltip page, can be switched off.
