@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.3 - 2026-12-20
+
+- **Fix: barber shop.** Sundry treated the barber shop like a normal window: a drag to turn your character moved the whole screen, Ctrl + mouse wheel changed its size, and that was kept for the next visit. So the barber shop could open too large or shifted, with the Accept button out of reach. Sundry leaves the barber shop to Blizzard now and forgets what it had saved for it.
+
 ## 1.4.2 - 2026-12-16
 
 - **Buff reminder off by default.** It is switched off once when you update, also if it was on; switch it on again on the Camera, sound & travel page (Reminder) if you want it.
